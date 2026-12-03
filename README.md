@@ -8,7 +8,7 @@
 Pick the kind of names you want, press Start, and Pro Tool checks them for you,
 rates every name out of 10 and pings you when it finds a free one.
 
-[![Download for Windows](https://img.shields.io/badge/Download_for_Windows-ProToolV2.exe-2ea043?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/hoqf/pro-tool/releases/latest/download/ProToolV2.exe)
+[![Download for Windows](https://img.shields.io/badge/Download_for_Windows-ProToolSetup.exe-2ea043?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/hoqf/pro-tool/releases/latest/download/ProToolSetup.exe)
 
 [![Latest version](https://img.shields.io/github/v/release/hoqf/pro-tool?label=version&color=555)](https://github.com/hoqf/pro-tool/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/hoqf/pro-tool/total?color=555)](https://github.com/hoqf/pro-tool/releases)
@@ -21,13 +21,14 @@ rates every name out of 10 and pings you when it finds a free one.
 </div>
 
 ## Install in 3 steps
-1. **[Download ProToolV2.exe](https://github.com/hoqf/pro-tool/releases/latest/download/ProToolV2.exe)** (about 23 MB).
-2. **Double-click it.** If Windows shows *"Windows protected your PC"*, click **More info -> Run anyway**
-   ([why?](#why-does-windows-warn-me-when-i-open-it)).
+1. **[Download ProToolSetup.exe](https://github.com/hoqf/pro-tool/releases/latest/download/ProToolSetup.exe)** and run it.
+   If Windows shows *"Windows protected your PC"*, click **More info -> Run anyway** ([why?](#why-does-windows-warn-me-when-i-open-it)).
+2. **Follow Setup:** accept the terms, choose a folder, and press **Install**. Pro Tool opens when it's done,
+   with a desktop and Start-menu shortcut.
 3. **Add an account** on the Accounts page, then press **Start scan**. Want to try it first? Turn on
    **Test mode** (Settings) - it works without an account.
 
-That's it - Pro Tool keeps itself up to date from then on.
+That's it - Pro Tool keeps itself up to date from then on, so you only run Setup once.
 
 ---
 

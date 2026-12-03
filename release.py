@@ -15,6 +15,8 @@ import argparse, base64, hashlib, json, os, re, shutil, subprocess, sys, tempfil
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "src")
 APP = os.path.join(SRC, "dsv_web.py")
+INSTDIR = os.path.join(HERE, "installer")
+SETUP_ASSET = "ProToolSetup.exe"
 KEY_DIR = os.path.join(os.path.expanduser("~"), ".protool-release")
 KEY_FILE = os.path.join(KEY_DIR, "signing_key.pem")
 SHARE_ZIP = os.path.join(os.path.expanduser("~"), "OneDrive", "Desktop", "Pro Tool v2.zip")
@@ -131,6 +133,36 @@ def build(out_dir):
     return exe
 
 
+def build_installer(app_exe, out_dir, version):
+    """A small themed installer (installer/) that carries the app exe inside it."""
+    import webview
+    work = tempfile.mkdtemp(prefix="protool-setup-")
+    wv = os.path.join(work, "webview")
+    shutil.copytree(os.path.dirname(webview.__file__), wv, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    payload = os.path.join(work, "payload")
+    os.makedirs(payload)
+    shutil.copyfile(app_exe, os.path.join(payload, "Pro Tool v2.exe"))
+    with open(os.path.join(payload, "version.txt"), "w", encoding="utf-8") as f:
+        f.write(version)
+    icon = os.path.join(SRC, "web", "icons", "app.ico")
+    cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--onefile", "--windowed", "--name", "ProToolSetup",
+           "--icon", icon,
+           "--add-data", f"{os.path.join(INSTDIR, 'web')};web",
+           "--add-data", f"{payload};payload",
+           "--add-data", f"{icon};.",
+           "--add-data", f"{wv};webview", "--collect-all", "webview", "--copy-metadata", "pywebview",
+           "--distpath", out_dir, "--workpath", os.path.join(work, "work"), "--specpath", os.path.join(work, "spec"),
+           os.path.join(INSTDIR, "installer.py")]
+    print("Building the installer (about a minute)...")
+    r = subprocess.run(cmd, cwd=INSTDIR, capture_output=True, text=True)
+    shutil.rmtree(work, ignore_errors=True)
+    setup = os.path.join(out_dir, SETUP_ASSET)
+    if r.returncode != 0 or not os.path.isfile(setup):
+        print(r.stdout[-3000:], r.stderr[-3000:])
+        sys.exit("Installer build failed.")
+    return setup
+
+
 def private_strings(exe):
     """Personal details that must never ship inside the exe: this PC's user name and home folder."""
     home = os.path.expanduser("~")
@@ -206,27 +238,34 @@ def main():
     mf = os.path.join(out, "latest.json")
     with open(mf, "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=2)
+    setup = build_installer(up, out, a.version)                     # the themed Setup.exe people download
+    leak = private_strings(setup)
+    if leak:
+        set_app_const("APP_VERSION", current)
+        sys.exit(f"Stopped: the installer contains {', '.join(leak)} (personal info). Nothing was published.")
     if a.dry_run:                                                    # a test build changes nothing here
         set_app_const("APP_VERSION", current)
-        print(f"Built and signed v{a.version} (dry run - nothing uploaded, nothing replaced). Files are in {out}")
+        print(f"Built v{a.version}: app + installer (dry run - nothing uploaded). Files are in {out}")
         return
     shutil.copyfile(exe, os.path.join(HERE, "Pro Tool v2.exe"))     # the project's own copy
-    if os.path.isfile(SHARE_ZIP):                                    # the copy you hand out
+    shutil.copyfile(setup, os.path.join(HERE, SETUP_ASSET))
+    if os.path.isfile(SHARE_ZIP):                                    # the copy you hand out: the installer
         try:
             readme = zipfile.ZipFile(SHARE_ZIP).read("Pro Tool v2/README.txt")
         except Exception:
             readme = b""
         with zipfile.ZipFile(SHARE_ZIP + ".new", "w", zipfile.ZIP_DEFLATED) as z:
-            z.write(exe, "Pro Tool v2/Pro Tool v2.exe")
+            z.write(setup, "Pro Tool v2/Pro Tool Setup.exe")
             if readme:
                 z.writestr("Pro Tool v2/README.txt", readme)
         os.replace(SHARE_ZIP + ".new", SHARE_ZIP)
     print(f"Built and signed v{a.version}: {up}")
     print(f"Publishing to github.com/{repo} ...")
-    r = subprocess.run([gh(), "release", "create", f"v{a.version}", up, mf, "--repo", repo,
+    r = subprocess.run([gh(), "release", "create", f"v{a.version}", setup, up, mf, "--repo", repo,
                         "--title", f"Pro Tool v{a.version}", "--notes",
                         (notes or f"Pro Tool v{a.version}")
-                        + f"\n\n**Download:** `{asset}` below - or just open Pro Tool and choose **Update now**."
+                        + f"\n\n**Download:** `{SETUP_ASSET}` below and run it - or, if you already have Pro Tool,"
+                        + " just open it and choose **Update now**."
                         + f"\n\n[Full changelog](https://github.com/{repo}/blob/main/CHANGELOG.md)"])
     if r.returncode != 0:
         sys.exit("Upload failed (see above). The build is still in " + out)
