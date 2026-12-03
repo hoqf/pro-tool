@@ -2,6 +2,9 @@
 
 Every version of Pro Tool. The app offers new versions automatically (**Update now / Later**).
 
+## v2.2.2 - 2026-12-02
+- The download is now a themed installer: accept the terms, pick a folder, and it installs Pro Tool with shortcuts. Pro Tool still updates itself after that.
+
 ## v2.2.1 - 2026-11-22
 - Presets moved to a wide tile at the top of Search, with a dropdown to load and save.
 - Pop-up option windows now fade in quickly over a blurred background.
