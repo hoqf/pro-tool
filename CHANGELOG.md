@@ -2,6 +2,9 @@
 
 Every version of Pro Tool. The app offers new versions automatically (**Update now / Later**).
 
+## v2.2.7 - 2026-12-04
+- Saved accounts that stop working now have a Replace token button - paste a new token and the account keeps its label and place in the list
+
 ## v2.2.6 - 2026-12-04
 - Fixed: Setup could pick a wrong install folder (C:\Users\you\...) and then fail to install
 
