@@ -1445,7 +1445,8 @@ def handle_post(path, body):
                                  "name": "", "bad": False})
         SECRETS.save()
         return {"ok": True, "msg": "Account added", "secrets": SECRETS.public()}
-    if path in ("/api/accounts/use", "/api/accounts/remove", "/api/accounts/rename", "/api/accounts/test"):
+    if path in ("/api/accounts/use", "/api/accounts/remove", "/api/accounts/rename", "/api/accounts/test",
+                "/api/accounts/replace"):
         try:
             i = int(body.get("i"))
             a = SECRETS.accounts[i]
@@ -1465,6 +1466,18 @@ def handle_post(path, body):
             if not label:
                 raise PlanError("Rename", "Type a label first.")
             a["label"] = label
+        elif path.endswith("replace"):                  # new token for a saved account: keeps its label and place
+            tok = str(body.get("token") or "").strip().strip('"')
+            if not tok or any(c.isspace() for c in tok):
+                raise PlanError("Replace token", "Paste the new token first.")
+            if any(b["token"] == tok for b in SECRETS.accounts if b is not a):
+                raise PlanError("Replace token", "That token is already saved as another account.")
+            if SECRETS.token == a["token"]:
+                SECRETS.token = tok
+            SECRETS.bad_why.pop(a["token"], None)
+            a.update(token=tok, bad=False, why="", uid="", avatar="", display="", tested=0)
+            SECRETS.save()                              # saved even if the test below can't reach Discord
+            return dict(test_token(tok), secrets=SECRETS.public())
         else:
             res = test_token(a["token"])
             return dict(res, secrets=SECRETS.public())

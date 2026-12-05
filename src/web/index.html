@@ -166,6 +166,7 @@ textarea{resize:vertical;min-height:110px;font-family:var(--mono);font-size:13px
 .acct-view-menu button:hover{background:var(--chip-h)} .acct-view-menu button[aria-checked="true"]{color:var(--blue);font-weight:600}
 .acct-hero{display:flex;align-items:center;gap:16px;margin:10px 0 14px} .acct-hero b{display:block;font-size:19px} .acct-hero small{color:var(--muted)}
 .acct-dl{display:grid;grid-template-columns:max-content 1fr;gap:7px 16px;margin:0 0 16px;font-size:13.5px}
+.acct-replace{display:flex;gap:8px;margin:-4px 0 14px} .acct-replace input{flex:1;min-width:0}
 .acct-dl dt{color:var(--muted)} .acct-dl dd{margin:0;overflow-wrap:anywhere}
 .wins > .win[data-w="test"]{grid-column:1/-1}   /* Test names: full width so its header fits */
 #testWin .win-h h2{white-space:nowrap} #testWin .cnt{white-space:nowrap}
@@ -1329,8 +1330,11 @@ function acctInfo(i){
       ${row("Token ends in", `<code>…${esc(a.tail)}</code>`)}
       ${row("In use", i === sec.active ? "yes" : "no")}
     </dl>
+    ${a.bad ? `<div class="acct-replace"><input type="password" id="acctNewTok" placeholder="Paste a new token for this account" autocomplete="off">
+      <button class="btn sm" data-a="replace" data-i="${i}">Replace token</button></div>` : ""}
     <div class="btns">${acctButtons(i, sec)}</div>`;
   if (!d.open) d.showModal();
+  if (a.bad) $("#acctNewTok").focus();
 }
 function renderSecrets(sec){
   CFG.secrets = sec;
@@ -1356,9 +1360,9 @@ function renderSecrets(sec){
     <div class="acct ${i===sec.active?"on":""} ${a.bad?"tokbad":""}" data-info="${i}">
       ${avatar(a, "sm")}
       <div class="who"><b>${a.bad ? "&#9888; " : ""}${esc(a.label)}</b><small>${a.bad ? `<span class="tokwhy">not working: ${esc(a.why || "rejected")}</span>` : esc(a.name || "not tested")} &middot; …${esc(a.tail)}</small></div>
-      <div class="btns">${acctButtons(i, sec)}</div>
+      <div class="btns">${a.bad ? `<button class="btn sm" data-info="${i}">Replace token</button>` : ""}${acctButtons(i, sec)}</div>
     </div>`).join("");
-  if ($("#acctInfo").open) acctInfo(+$("#acctInfo").dataset.i);   // keep an open details window up to date
+  if ($("#acctInfo").open && document.activeElement?.id !== "acctNewTok") acctInfo(+$("#acctInfo").dataset.i);   // keep it up to date, but not while a new token is being typed
   if (!profBusy) loadProfiles();
   const sel = $("#acctSel");
   if (document.activeElement !== sel) {
@@ -1676,7 +1680,8 @@ function wire(){
     if (!b) { const c = e.target.closest("[data-info]"); if (c) acctInfo(+c.dataset.info); return; }   // anywhere else on an account: details
     const i = +b.dataset.i, a = b.dataset.a, acc = CFG.secrets.accounts[i];
     if (a === "remove" && !confirm(`Remove '${acc.label}' from the list?`)) return;
-    const r = await act("/api/accounts/" + a, {i}); if (r.secrets) renderSecrets(r.secrets); };
+    const r = await act("/api/accounts/" + a, a === "replace" ? {i, token: $("#acctNewTok").value} : {i});
+    if (r.secrets) { document.activeElement?.blur(); renderSecrets(r.secrets); } };
   $("#accts").onclick = acctClick;
   const info = $("#acctInfo");
   $("#acctInfoBody").onclick = acctClick;
