@@ -1382,9 +1382,28 @@ def check_hooks(urls):
                                    "Each one should start with https://discord.com/api/webhooks/")
 
 
-def send_to_hooks(payload, what):
-    """Post one message to every saved webhook and say which ones failed."""
+def hook_info(url):
+    """A webhook's name, picture and channel, from Discord (a webhook URL can read itself, no token needed)."""
+    try:
+        r = requests.get(url, timeout=8)
+        if r.status_code != 200:
+            return {"ok": False, "why": "deleted" if r.status_code == 404 else f"HTTP {r.status_code}"}
+        d = r.json()
+    except Exception:
+        return {"ok": False, "why": "couldn't reach Discord"}
+    p = profile({"uid": d.get("id"), "avatar": d.get("avatar")})
+    ch = str(d.get("channel_id") or "")
+    return {"ok": True, "uid": p["uid"], "avatar": p["avatar"], "name": str(d.get("name") or "")[:80],
+            "channel": ch if ch.isdigit() else ""}
+
+
+def send_to_hooks(payload, what, only=None):
+    """Post one message to every saved webhook (or just number `only`) and say which ones failed."""
     urls, failed = need_hooks(), []
+    if only is not None:
+        if not 0 <= only < len(urls):
+            raise PlanError("Webhook", "That webhook isn't saved any more.")
+        urls = [urls[only]]
     for n, url in enumerate(urls, 1):
         try:
             requests.post(url, json=payload, timeout=15).raise_for_status()
@@ -1589,7 +1608,10 @@ def handle_post(path, body):
         text = str(body.get("text", "")).strip()
         if not text:
             raise PlanError("Webhook", "Type a message first.")
-        return send_to_hooks({"content": text[:2000]}, "Message")
+        i = body.get("i")
+        return send_to_hooks({"content": text[:2000]}, "Message", i if isinstance(i, int) else None)
+    if path == "/api/webhook/info":                    # name and picture of each saved webhook, for the cards
+        return {"ok": True, "hooks": [hook_info(u) for u in hooks()]}
     if path == "/api/webhook/load":
         url = need_hooks()[0]
         try:

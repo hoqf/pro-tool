@@ -157,6 +157,7 @@ textarea{resize:vertical;min-height:110px;font-family:var(--mono);font-size:13px
 .acct.card:hover{border-color:var(--blue);transform:translateY(-2px)}
 .acct.card b,.acct.card small{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .acct.card small{color:var(--muted);font-size:12px}
+#hooks .acct.card{cursor:default} #hooks .acct.card .btn{margin-top:4px}
 .acct-head{position:relative;display:flex;align-items:center;gap:10px}
 .iconbtn{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:9px;border:1px solid var(--border);background:var(--chip);color:var(--muted);cursor:pointer}
 .iconbtn:hover,.iconbtn[aria-expanded="true"]{color:var(--text);border-color:var(--blue)}
@@ -943,6 +944,22 @@ textarea{min-height:64px}
     <section class="page" data-page="webhook">
       <h1>Webhook</h1><p class="sub">Get a Discord message when a name is found.</p>
       <div class="panel glass">
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:12px">
+          <div class="acct-head">
+            <button class="iconbtn" id="hookViewBtn" title="Layout: list or grid" aria-haspopup="menu" aria-expanded="false">
+              <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="1" y="1" width="6" height="6" rx="1.5"/><rect x="9" y="1" width="6" height="6" rx="1.5"/><rect x="1" y="9" width="6" height="6" rx="1.5"/><rect x="9" y="9" width="6" height="6" rx="1.5"/></svg>
+            </button>
+            <div class="acct-view-menu glass" id="hookViewMenu" role="menu" hidden>
+              <button role="menuitemradio" data-view="list">&#9776;&ensp;List</button>
+              <button role="menuitemradio" data-view="grid">&#9638;&ensp;Grid</button>
+            </div>
+            <h2 style="margin:0">Saved webhooks</h2>
+          </div>
+          <div class="btns"><button class="btn sm" id="hookSendAll">Send to all</button></div>
+        </div>
+        <div id="hooks"></div>
+      </div>
+      <div class="panel glass">
         <label class="field"><span>Webhook URLs - one per line, every message goes to all of them (up to 10)</span><textarea id="hookUrl" rows="3" spellcheck="false" placeholder="https://discord.com/api/webhooks/…&#10;https://discord.com/api/webhooks/…" autocomplete="off"></textarea></label>
         <label class="tog" style="margin-top:10px"><input type="checkbox" data-k="hook_on"> Message me for every available name</label>
         <label class="tog"><input type="checkbox" data-k="hook_done"> Send a summary when a scan ends</label>
@@ -952,13 +969,12 @@ textarea{min-height:64px}
         <div class="btns" style="margin-top:12px"><button class="btn sm primary" id="hookSave">Save</button><button class="btn sm" id="hookTest">Send test</button></div>
         <div class="msg" id="hookMsg"></div>
       </div>
-      <div class="panel glass">
-        <h2 style="margin:0 0 10px">Send a message</h2>
-        <textarea id="hookText" rows="3" maxlength="2000" style="min-height:80px;font-family:inherit;font-size:14px"
-                  placeholder="Type anything - it's posted through your webhooks, to every channel above"></textarea>
+      <dialog class="modal glass" id="hookSendDlg"><div class="modal-h"><h2 id="hookSendTitle">Send a message</h2><button class="x" data-close aria-label="Close">&times;</button></div>
+        <textarea id="hookText" rows="4" maxlength="2000" style="min-height:100px;font-family:inherit;font-size:14px;margin-top:8px"
+                  placeholder="What do you want to send?"></textarea>
         <div class="btns" style="margin-top:10px"><button class="btn sm primary" id="hookSend">Send</button></div>
         <div class="msg" id="hookTextMsg"></div>
-      </div>
+      </dialog>
     </section>
 
     <!-- RESULTS -->
@@ -1343,6 +1359,40 @@ function acctInfo(i){
   if (!d.open) d.showModal();
   if (a.bad) $("#acctNewTok").focus();
 }
+// Saved webhooks as cards: Discord gives each webhook's name and picture to anyone holding its URL
+let hookView = localStorage.getItem("pt_hook_view") === "grid" ? "grid" : "list";
+let hookInfo = {key: null, list: []};
+async function renderHooks(){
+  const urls = (CFG.secrets.hook || "").split(/\s+/).filter(Boolean), key = urls.join(" "), box = $("#hooks");
+  if (hookInfo.key !== key) {
+    hookInfo = {key, list: []};
+    if (urls.length) {
+      const r = await api("/api/webhook/info", {}).catch(() => ({}));
+      if (hookInfo.key !== key) return;                  // the list changed while we waited
+      hookInfo.list = r.hooks || [];
+    }
+  }
+  const sendBtn = i => `<button class="btn sm primary" data-send="${i}">Send</button>`;
+  const rows = urls.map((u, i) => { const h = hookInfo.list[i] || {}, n = i + 1;
+    return {i, h, title: h.name || `Webhook ${n}`, sub: h.ok === false ? `not working: ${h.why}` : h.channel ? `channel ${h.channel}` : "loading…",
+            pic: avatar({uid: h.uid, avatar: h.avatar, name: h.name || String(n)}, hookView === "grid" ? "lg" : "sm")}; });
+  box.className = "accts-" + hookView;
+  box.innerHTML = !rows.length ? '<div class="empty">No webhooks yet. Paste a webhook URL below and press Save.</div>'
+    : hookView === "grid" ? rows.map(r => `
+    <div class="acct card ${r.h.ok === false ? "tokbad" : ""}">${r.pic}<b>${esc(r.title)}</b><small>${esc(r.sub)}</small>${sendBtn(r.i)}</div>`).join("")
+    : rows.map(r => `
+    <div class="acct ${r.h.ok === false ? "tokbad" : ""}">${r.pic}<div class="who"><b>${esc(r.title)}</b><small>${esc(r.sub)}</small></div>
+      <div class="btns">${sendBtn(r.i)}</div></div>`).join("");
+}
+function hookSendAsk(i){
+  const d = $("#hookSendDlg"), n = (CFG.secrets.hook || "").split(/\s+/).filter(Boolean).length;
+  if (!n) return toast("Save a webhook URL first", true);
+  d.dataset.i = i ?? "";
+  $("#hookSendTitle").textContent = i == null ? (n > 1 ? `Send to all ${n} webhooks` : "Send a message")
+    : "Send through " + ((hookInfo.list[i] || {}).name || `webhook ${i + 1}`);
+  setMsg($("#hookTextMsg"), "", "");
+  d.showModal(); $("#hookText").focus();
+}
 function renderSecrets(sec){
   CFG.secrets = sec;
   const anyBad = sec.accounts.some(a => a.bad);
@@ -1355,6 +1405,7 @@ function renderSecrets(sec){
   const nBad = sec.accounts.filter(a => a.bad).length + (sec.token_bad && sec.active < 0 ? 1 : 0), nb = $("#navTokCnt");
   if (nb) { nb.textContent = nBad; nb.hidden = !nBad; }   // yellow count in the menu
   if (document.activeElement !== $("#hookUrl")) $("#hookUrl").value = sec.hook || "";
+  renderHooks();
   const box = $("#accts");
   const shown = sec.accounts.map((a, i) => [a, i]).filter(([a]) => !acctShowFailed || a.bad);
   box.className = "accts-" + acctView;
@@ -1673,12 +1724,19 @@ function wire(){
     d.addEventListener("close", updateCards);
   });
   // webhook
-  $("#hookSave").onclick = () => act("/api/webhook", {url: $("#hookUrl").value}, "Webhook saved");
+  $("#hookSave").onclick = async () => { const r = await act("/api/webhook", {url: $("#hookUrl").value}, "Webhook saved");
+    if (r.ok) { $("#hookUrl").blur(); loadConfig(); } };
   $("#hookTest").onclick = async () => { await flush(); await api("/api/webhook", {url: $("#hookUrl").value}); setMsg($("#hookMsg"), "Sending…", "info");
     const r = await api("/api/webhook/test", {}); setMsg($("#hookMsg"), r.msg || r.error, r.ok ? "ok" : "err"); };
-  $("#hookSend").onclick = async () => { const b = $("#hookSend"); b.disabled = true; setMsg($("#hookTextMsg"), "Sending…", "info");
-    const r = await api("/api/webhook/send", {text: $("#hookText").value}).catch(e => ({error: String(e)})); b.disabled = false;
-    setMsg($("#hookTextMsg"), r.msg || r.error, r.ok ? "ok" : "err"); if (r.ok) $("#hookText").value = ""; };
+  const sendDlg = $("#hookSendDlg");
+  $("#hookSend").onclick = async () => { const b = $("#hookSend"), i = sendDlg.dataset.i; b.disabled = true; setMsg($("#hookTextMsg"), "Sending…", "info");
+    const r = await api("/api/webhook/send", {text: $("#hookText").value, i: i === "" ? null : +i}).catch(e => ({error: String(e)})); b.disabled = false;
+    if (r.ok) { $("#hookText").value = ""; sendDlg.close(); toast(r.msg); } else setMsg($("#hookTextMsg"), r.msg || r.error, "err"); };
+  $("#hookText").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("#hookSend").click(); });
+  sendDlg.querySelector("[data-close]").onclick = () => sendDlg.close();
+  sendDlg.addEventListener("click", e => { if (e.target === sendDlg) sendDlg.close(); });
+  $("#hookSendAll").onclick = () => hookSendAsk(null);
+  $("#hooks").onclick = e => { const b = e.target.closest("[data-send]"); if (b) hookSendAsk(+b.dataset.send); };
   // account
   $("#tokSet").onclick = async () => { const t = $("#tokIn").value.trim(); if (!t) return toast("Paste a token first", true);
     const r = await act("/api/token", {token: t}, "Token saved"); if (r.ok) { $("#tokIn").value = ""; renderSecrets(r.secrets); } };
@@ -1697,13 +1755,15 @@ function wire(){
   $("#acctInfoBody").onclick = acctClick;
   info.querySelector("[data-close]").onclick = () => info.close();
   info.addEventListener("click", e => { if (e.target === info) info.close(); });   // click outside to close
-  const vmenu = $("#acctViewMenu"), vbtn = $("#acctViewBtn");
-  const showView = open => { vmenu.hidden = !open; vbtn.setAttribute("aria-expanded", open);
-    vmenu.querySelectorAll("[data-view]").forEach(x => x.setAttribute("aria-checked", x.dataset.view === acctView)); };
-  vbtn.onclick = e => { e.stopPropagation(); showView(vmenu.hidden); };
-  vmenu.onclick = e => { const b = e.target.closest("[data-view]"); if (!b) return;
-    acctView = b.dataset.view; localStorage.setItem("pt_acct_view", acctView); showView(false); renderSecrets(CFG.secrets); };
-  document.addEventListener("click", e => { if (!vmenu.hidden && !vmenu.contains(e.target)) showView(false); });
+  const viewMenu = (vmenu, vbtn, get, set) => {
+    const showView = open => { vmenu.hidden = !open; vbtn.setAttribute("aria-expanded", open);
+      vmenu.querySelectorAll("[data-view]").forEach(x => x.setAttribute("aria-checked", x.dataset.view === get())); };
+    vbtn.onclick = e => { e.stopPropagation(); showView(vmenu.hidden); };
+    vmenu.onclick = e => { const b = e.target.closest("[data-view]"); if (!b) return; set(b.dataset.view); showView(false); renderSecrets(CFG.secrets); };
+    document.addEventListener("click", e => { if (!vmenu.hidden && !vmenu.contains(e.target)) showView(false); });
+  };
+  viewMenu($("#acctViewMenu"), $("#acctViewBtn"), () => acctView, v => localStorage.setItem("pt_acct_view", acctView = v));
+  viewMenu($("#hookViewMenu"), $("#hookViewBtn"), () => hookView, v => localStorage.setItem("pt_hook_view", hookView = v));
   const help = $("#tokHelp");
   $("#tokHelpBtn").onclick = () => help.showModal();
   $("#tokHelpClose").onclick = () => help.close();
