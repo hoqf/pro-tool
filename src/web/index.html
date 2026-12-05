@@ -1292,6 +1292,22 @@ function avatar(a, size){
   return url ? `<img class="av ${size}" src="${url}" alt="" loading="lazy">`
              : `<span class="av ${size}">${esc((a.name || a.label || "?")[0].toUpperCase())}</span>`;
 }
+// Ask Discord (with each account's own token) for the profile of every account that doesn't have it yet, once each
+let profBusy = false;
+const profTried = new Set();
+async function loadProfiles(){
+  profBusy = true;
+  try {
+    for (;;) {
+      const i = CFG.secrets.accounts.findIndex(a => !a.uid && !a.bad && !profTried.has(a.tail + a.label));
+      if (i < 0) break;
+      const a = CFG.secrets.accounts[i];
+      profTried.add(a.tail + a.label);
+      const r = await api("/api/accounts/test", {i}).catch(() => ({}));
+      if (r.secrets) renderSecrets(r.secrets);
+    }
+  } finally { profBusy = false; }
+}
 function acctButtons(i, sec){
   return (i === sec.active ? '<span class="note" style="margin:0">in use</span>' : `<button class="btn sm" data-a="use" data-i="${i}">Use</button>`)
     + `<button class="btn sm" data-a="test" data-i="${i}">Test</button><button class="btn sm danger" data-a="remove" data-i="${i}">Remove</button>`;
@@ -1343,6 +1359,7 @@ function renderSecrets(sec){
       <div class="btns">${acctButtons(i, sec)}</div>
     </div>`).join("");
   if ($("#acctInfo").open) acctInfo(+$("#acctInfo").dataset.i);   // keep an open details window up to date
+  if (!profBusy) loadProfiles();
   const sel = $("#acctSel");
   if (document.activeElement !== sel) {
     let opts = sec.accounts.map((a, i) => `<option value="${i}" ${i === sec.active ? "selected" : ""}>${a.bad ? "&#9888; " : ""}${esc(a.label)}${a.bad ? " (not working)" : a.name ? " - " + esc(a.name) : ""}</option>`).join("");
