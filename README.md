@@ -194,7 +194,7 @@ python src/dsv_web.py
 | Path | What it is |
 |---|---|
 | `src/dsv_web.py` | The app: local server, scanner, window, updates |
-| `src/dsv_gui.py` | Core name generator and Discord helpers |
+| `src/core.py` | Core name generator and Discord helpers |
 | `src/web/index.html` | The whole interface |
 | `release.py` | Builds, signs and publishes an update |
 | `docs/` | README pictures |

@@ -35,7 +35,7 @@ from urllib.parse import parse_qs, urlparse
 
 import requests
 
-import dsv_gui as core   # name generator, pacer, webhook payloads, DPAPI helpers
+import core   # name generator, pacer, webhook payloads, DPAPI helpers
 
 HERE = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 # your data (the dist folder) lives next to the exe - or, running the code, in the project folder above src/
@@ -129,6 +129,8 @@ def patch_settings(changes):
     """Update some keys in dsv_settings.json without touching the rest (the GUI's keys survive)."""
     with LOCK:
         d = load_settings()
+        if not d and os.path.exists(SETTINGS_FILE) and os.path.getsize(SETTINGS_FILE) > 2:
+            os.replace(SETTINGS_FILE, SETTINGS_FILE + ".bad")   # unreadable: keep it (saved accounts) instead of overwriting
         d.update(changes)
         tmp = SETTINGS_FILE + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
@@ -259,7 +261,7 @@ class Secrets:
                 ch["accounts"] = [{"label": a["label"], "enc": core.protect(a["token"]), "name": a["name"],
                                    "bad": a["bad"], "why": a.get("why", "")} for a in self.accounts]
         except Exception:
-            pass
+            return              # couldn't encrypt: keep what's on disk rather than save an empty account list
         patch_settings(ch)
 
     def active_index(self):
@@ -867,6 +869,7 @@ class Scanner:
 
     def __init__(self):
         self.worker = None
+        self.start_lock = threading.Lock()   # one start at a time: a double click must not launch two scans
         self.stop_event = threading.Event()
         self.pause_event = threading.Event()
         self.log = []                 # {"id", "t", "text", "kind"}
@@ -919,6 +922,14 @@ class Scanner:
 
     # -- control
     def start(self, names=None):
+        if not self.start_lock.acquire(blocking=False):
+            raise PlanError("Already running", "A scan is already starting.")
+        try:
+            return self._start(names)
+        finally:
+            self.start_lock.release()
+
+    def _start(self, names=None):
         if self.running():
             raise PlanError("Already running", "A scan is already running.")
         cfg = merged_settings()
@@ -1213,12 +1224,12 @@ class Scanner:
                         try:
                             with open(rfile, "a", encoding="utf-8") as f:
                                 f.write(name + "\n")
-                        except OSError:
-                            pass
+                        except OSError as e:
+                            self.add_log(f"Couldn't save '{name}' to {rfile}: {e}", "err")
                         if s["hook"]:
                             try:
                                 requests.post(s["hook"], json=core.build_webhook_payload(
-                                    s["hook_cfg"], core.hook_ctx(name, n)), timeout=15)
+                                    s["hook_cfg"], core.hook_ctx(name, n)), timeout=15).raise_for_status()
                             except Exception as e:
                                 self.add_log(f"Webhook failed: {e}", "err")
                         tally("available")
@@ -1244,7 +1255,7 @@ class Scanner:
         finally:
             if checked_f:
                 checked_f.close()
-        if s["hook"] and s.get("hook_done") and reason != "Invalid token":
+        if s["hook"] and s.get("hook_done") and reason != "Token not working":
             try:
                 desc = (f"{reason}. {n['checked']:,} checked, {n['available']} available, "
                         f"{n['taken']} taken, {n['errors']} errors in {core.fmt_duration(time.time() - t0)}.")
@@ -1253,7 +1264,7 @@ class Scanner:
                 embed = {"title": "Scan finished", "description": desc[:4000],
                          "color": s["hook_cfg"]["color"] & 0xFFFFFF,
                          "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()}
-                requests.post(s["hook"], json={"embeds": [embed]}, timeout=15)
+                requests.post(s["hook"], json={"embeds": [embed]}, timeout=15).raise_for_status()
             except Exception as e:
                 self.add_log(f"Summary webhook failed: {e}", "err")
         with LOCK:
@@ -1261,7 +1272,7 @@ class Scanner:
             self.pace = 0.0
             self.reason = reason
             self.status = reason.split(":")[0]
-            self.status_kind = "err" if reason == "Invalid token" else "idle"
+            self.status_kind = "err" if reason == "Token not working" else "idle"
         self.add_log(f"{reason}. {self.stats['available']} available name(s) saved to {rfile}")
 
 
