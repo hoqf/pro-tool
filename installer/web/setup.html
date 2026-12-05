@@ -243,9 +243,12 @@
     };
   }
 
-  if (window.pywebview && window.pywebview.api) start();
-  else if (window.pywebview) window.addEventListener("pywebviewready", start);
-  else start();
+  // Setup's bridge can arrive after this script runs: wait for it, or the preview stub's "C:\Users\you" folder gets used.
+  // Only a page opened in a plain browser (no bridge after 5 s) falls back to the stub.
+  let started = false;
+  const begin = () => { if (!started) { started = true; start(); } };
+  if (window.pywebview && window.pywebview.api) begin();
+  else { window.addEventListener("pywebviewready", begin); setTimeout(() => { if (!window.pywebview) begin(); }, 5000); }
 </script>
 </body>
 </html>
