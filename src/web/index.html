@@ -952,6 +952,13 @@ textarea{min-height:64px}
         <div class="btns" style="margin-top:12px"><button class="btn sm primary" id="hookSave">Save</button><button class="btn sm" id="hookTest">Send test</button></div>
         <div class="msg" id="hookMsg"></div>
       </div>
+      <div class="panel glass">
+        <h2 style="margin:0 0 10px">Send a message</h2>
+        <textarea id="hookText" rows="3" maxlength="2000" style="min-height:80px;font-family:inherit;font-size:14px"
+                  placeholder="Type anything - it's posted through your webhooks, to every channel above"></textarea>
+        <div class="btns" style="margin-top:10px"><button class="btn sm primary" id="hookSend">Send</button></div>
+        <div class="msg" id="hookTextMsg"></div>
+      </div>
     </section>
 
     <!-- RESULTS -->
@@ -1669,6 +1676,9 @@ function wire(){
   $("#hookSave").onclick = () => act("/api/webhook", {url: $("#hookUrl").value}, "Webhook saved");
   $("#hookTest").onclick = async () => { await flush(); await api("/api/webhook", {url: $("#hookUrl").value}); setMsg($("#hookMsg"), "Sending…", "info");
     const r = await api("/api/webhook/test", {}); setMsg($("#hookMsg"), r.msg || r.error, r.ok ? "ok" : "err"); };
+  $("#hookSend").onclick = async () => { const b = $("#hookSend"); b.disabled = true; setMsg($("#hookTextMsg"), "Sending…", "info");
+    const r = await api("/api/webhook/send", {text: $("#hookText").value}).catch(e => ({error: String(e)})); b.disabled = false;
+    setMsg($("#hookTextMsg"), r.msg || r.error, r.ok ? "ok" : "err"); if (r.ok) $("#hookText").value = ""; };
   // account
   $("#tokSet").onclick = async () => { const t = $("#tokIn").value.trim(); if (!t) return toast("Paste a token first", true);
     const r = await act("/api/token", {token: t}, "Token saved"); if (r.ok) { $("#tokIn").value = ""; renderSecrets(r.secrets); } };

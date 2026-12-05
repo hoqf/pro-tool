@@ -1382,6 +1382,19 @@ def check_hooks(urls):
                                    "Each one should start with https://discord.com/api/webhooks/")
 
 
+def send_to_hooks(payload, what):
+    """Post one message to every saved webhook and say which ones failed."""
+    urls, failed = need_hooks(), []
+    for n, url in enumerate(urls, 1):
+        try:
+            requests.post(url, json=payload, timeout=15).raise_for_status()
+        except Exception as e:
+            failed.append(f"#{n}: {e}")
+    if not failed:
+        return {"ok": True, "msg": f"{what} sent." if len(urls) == 1 else f"{what} sent to all {len(urls)} webhooks."}
+    return {"ok": False, "msg": f"{what} failed for {len(failed)} of {len(urls)} webhook(s) - " + "; ".join(failed)[:300]}
+
+
 def need_hooks():
     urls = hooks()
     if not urls:
@@ -1571,16 +1584,12 @@ def handle_post(path, body):
         SECRETS.save()
         return {"ok": True}
     if path == "/api/webhook/test":
-        urls, failed = need_hooks(), []
-        payload = core.build_webhook_payload(hook_cfg(cfg), core.hook_ctx("example", SCANNER.stats))
-        for n, url in enumerate(urls, 1):
-            try:
-                requests.post(url, json=payload, timeout=15).raise_for_status()
-            except Exception as e:
-                failed.append(f"#{n}: {e}")
-        if not failed:
-            return {"ok": True, "msg": "Test message sent." if len(urls) == 1 else f"Test message sent to all {len(urls)} webhooks."}
-        return {"ok": False, "msg": f"Test failed for {len(failed)} of {len(urls)} webhook(s) - " + "; ".join(failed)[:300]}
+        return send_to_hooks(core.build_webhook_payload(hook_cfg(cfg), core.hook_ctx("example", SCANNER.stats)), "Test message")
+    if path == "/api/webhook/send":                    # a message you type yourself, from the Webhook tab
+        text = str(body.get("text", "")).strip()
+        if not text:
+            raise PlanError("Webhook", "Type a message first.")
+        return send_to_hooks({"content": text[:2000]}, "Message")
     if path == "/api/webhook/load":
         url = need_hooks()[0]
         try:
