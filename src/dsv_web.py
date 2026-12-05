@@ -76,7 +76,8 @@ DEFAULTS = {
     "mode": "random", "place": "any", "skip_known": True, "log_taken": True,
     "dict_lang": "", "dict_file": "", "dict_skip_caps": True,
     "hook_on": False, "hook_done": False, "hook_name": "",
-    "hook_live": False,              # keep one scoreboard message in the webhook's channel updating during a scan
+    "hook_live": False,
+    "hook_names": {},                # your own names for webhooks, by webhook ID; only shown in this app              # keep one scoreboard message in the webhook's channel updating during a scan
     "hook_content": core.DEFAULT_HOOK["content"], "hook_embed": core.DEFAULT_HOOK["embed"],
     "hook_title": core.DEFAULT_HOOK["title"], "hook_desc": core.DEFAULT_HOOK["desc"],
     "hook_footer": core.DEFAULT_HOOK["footer"], "hook_color": core.DEFAULT_HOOK["color"],
@@ -160,6 +161,7 @@ def merged_settings():
         out["theme"] = dict(core.DEFAULT_THEME)
     if not isinstance(out["ui"], dict):
         out["ui"] = {}
+    out["hook_names"] = hook_names(out["hook_names"])
     out.update(WEB_FIXED)
     return out
 
@@ -168,6 +170,14 @@ def merged_settings():
 # desktop app can't silently change a web scan. The desktop app's own copies stay untouched.
 WEB_FIXED = {"prefix": "", "suffix": "", "exclude": "", "custom_chars": "", "limit": "0",
              "break_every": "0", "time_limit": "0"}
+
+
+def hook_names(d):
+    """Webhook ID -> your name for it, checked (the IDs come from the browser)."""
+    if not isinstance(d, dict):
+        return {}
+    return {k: v.strip()[:80] for k, v in list(d.items())[:50]
+            if isinstance(k, str) and re.fullmatch(r"\d{1,20}", k) and isinstance(v, str) and v.strip()}
 
 
 def clean_settings(body):
@@ -196,6 +206,8 @@ def clean_settings(body):
             if k in body["ui"]:
                 ui[k] = bool(body["ui"][k])
         out["ui"] = ui
+    if "hook_names" in body:
+        out["hook_names"] = hook_names(body["hook_names"])
     if isinstance(body.get("theme"), dict):
         t = body["theme"]
         try:

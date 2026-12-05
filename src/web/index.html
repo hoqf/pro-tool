@@ -158,6 +158,7 @@ textarea{resize:vertical;min-height:110px;font-family:var(--mono);font-size:13px
 .acct.card b,.acct.card small{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .acct.card small{color:var(--muted);font-size:12px}
 #hooks .acct.card{cursor:default} #hooks .acct.card .btn{margin-top:4px}
+#hooks .acct.card .btn + .btn{margin-top:0}
 .acct-head{position:relative;display:flex;align-items:center;gap:10px}
 .iconbtn{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:9px;border:1px solid var(--border);background:var(--chip);color:var(--muted);cursor:pointer}
 .iconbtn:hover,.iconbtn[aria-expanded="true"]{color:var(--text);border-color:var(--blue)}
@@ -975,6 +976,11 @@ textarea{min-height:64px}
         <div class="btns" style="margin-top:10px"><button class="btn sm primary" id="hookSend">Send</button></div>
         <div class="msg" id="hookTextMsg"></div>
       </dialog>
+      <dialog class="modal glass" id="hookNameDlg"><div class="modal-h"><h2>Rename webhook</h2><button class="x" data-close aria-label="Close">&times;</button></div>
+        <p class="note" style="margin:4px 0 10px">Only changes the name shown here. Leave it empty to use the webhook's Discord name.</p>
+        <input id="hookNameIn" maxlength="80" autocomplete="off" style="width:100%">
+        <div class="btns" style="margin-top:12px"><button class="btn sm primary" id="hookNameSave">Save</button></div>
+      </dialog>
     </section>
 
     <!-- RESULTS -->
@@ -1372,9 +1378,9 @@ async function renderHooks(){
       hookInfo.list = r.hooks || [];
     }
   }
-  const sendBtn = i => `<button class="btn sm primary" data-send="${i}">Send</button>`;
+  const sendBtn = i => `<button class="btn sm primary" data-send="${i}">Send</button><button class="btn sm" data-rename="${i}">Rename</button>`;
   const rows = urls.map((u, i) => { const h = hookInfo.list[i] || {}, n = i + 1;
-    return {i, h, title: h.name || `Webhook ${n}`, sub: h.ok === false ? `not working: ${h.why}` : h.channel ? `channel ${h.channel}` : "loading…",
+    return {i, h, title: hookName(i), sub: h.ok === false ? `not working: ${h.why}` : h.channel ? `channel ${h.channel}` : "loading…",
             pic: avatar({uid: h.uid, avatar: h.avatar, name: h.name || String(n)}, hookView === "grid" ? "lg" : "sm")}; });
   box.className = "accts-" + hookView;
   box.innerHTML = !rows.length ? '<div class="empty">No webhooks yet. Paste a webhook URL below and press Save.</div>'
@@ -1384,12 +1390,15 @@ async function renderHooks(){
     <div class="acct ${r.h.ok === false ? "tokbad" : ""}">${r.pic}<div class="who"><b>${esc(r.title)}</b><small>${esc(r.sub)}</small></div>
       <div class="btns">${sendBtn(r.i)}</div></div>`).join("");
 }
+// The webhook's ID is in its URL (…/webhooks/<id>/<token>), so a name you give it sticks even if it stops working
+const hookId = i => (((CFG.secrets.hook || "").split(/\s+/).filter(Boolean)[i] || "").match(/\/webhooks\/(\d+)\//) || [])[1];
+const hookName = i => (CFG.settings.hook_names || {})[hookId(i)] || (hookInfo.list[i] || {}).name || `Webhook ${i + 1}`;
 function hookSendAsk(i){
   const d = $("#hookSendDlg"), n = (CFG.secrets.hook || "").split(/\s+/).filter(Boolean).length;
   if (!n) return toast("Save a webhook URL first", true);
   d.dataset.i = i ?? "";
   $("#hookSendTitle").textContent = i == null ? (n > 1 ? `Send to all ${n} webhooks` : "Send a message")
-    : "Send through " + ((hookInfo.list[i] || {}).name || `webhook ${i + 1}`);
+    : "Send through " + hookName(i);
   setMsg($("#hookTextMsg"), "", "");
   d.showModal(); $("#hookText").focus();
 }
@@ -1736,7 +1745,18 @@ function wire(){
   sendDlg.querySelector("[data-close]").onclick = () => sendDlg.close();
   sendDlg.addEventListener("click", e => { if (e.target === sendDlg) sendDlg.close(); });
   $("#hookSendAll").onclick = () => hookSendAsk(null);
-  $("#hooks").onclick = e => { const b = e.target.closest("[data-send]"); if (b) hookSendAsk(+b.dataset.send); };
+  $("#hooks").onclick = e => { const b = e.target.closest("[data-send]"); if (b) return hookSendAsk(+b.dataset.send);
+    const r = e.target.closest("[data-rename]"); if (!r) return;
+    const i = +r.dataset.rename; nameDlg.dataset.i = i; $("#hookNameIn").value = (CFG.settings.hook_names || {})[hookId(i)] || "";
+    $("#hookNameIn").placeholder = (hookInfo.list[i] || {}).name || `Webhook ${i + 1}`; nameDlg.showModal(); $("#hookNameIn").select(); };
+  const nameDlg = $("#hookNameDlg");
+  $("#hookNameSave").onclick = async () => { const id = hookId(+nameDlg.dataset.i), names = {...(CFG.settings.hook_names || {})};
+    const v = $("#hookNameIn").value.trim(); if (v) names[id] = v; else delete names[id];
+    if (id) { const r = await api("/api/settings", {hook_names: names}); if (r.ok !== false) { CFG.settings.hook_names = names; renderHooks(); } }
+    nameDlg.close(); };
+  $("#hookNameIn").addEventListener("keydown", e => { if (e.key === "Enter") $("#hookNameSave").click(); });
+  nameDlg.querySelector("[data-close]").onclick = () => nameDlg.close();
+  nameDlg.addEventListener("click", e => { if (e.target === nameDlg) nameDlg.close(); });
   // account
   $("#tokSet").onclick = async () => { const t = $("#tokIn").value.trim(); if (!t) return toast("Paste a token first", true);
     const r = await act("/api/token", {token: t}, "Token saved"); if (r.ok) { $("#tokIn").value = ""; renderSecrets(r.secrets); } };
