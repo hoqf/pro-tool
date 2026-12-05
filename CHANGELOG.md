@@ -2,6 +2,14 @@
 
 Every version of Pro Tool. The app offers new versions automatically (**Update now / Later**).
 
+## v2.2.3 - 2026-12-04
+- Saved accounts and settings are no longer lost if Windows can't encrypt them or the settings file gets damaged (a damaged file is kept as dsv_settings.json.bad)
+- You now see an error if a free name can't be saved to your results file
+- You now see an error when Discord rejects your webhook (for example if it was deleted)
+- A token that stops working now shows as an error instead of a normal finish
+- Double-clicking Start no longer runs two scans at once
+- Smaller and faster to start: the old desktop app code is gone
+
 ## v2.2.2 - 2026-12-02
 - The download is now a themed installer: accept the terms, pick a folder, and it installs Pro Tool with shortcuts. Pro Tool still updates itself after that.
 
