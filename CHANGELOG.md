@@ -2,6 +2,9 @@
 
 Every version of Pro Tool. The app offers new versions automatically (**Update now / Later**).
 
+## v2.2.5 - 2026-12-04
+- Saved accounts now load each account's real Discord profile picture by themselves when Pro Tool opens - no need to press Test
+
 ## v2.2.4 - 2026-12-04
 - Saved accounts now show each account's profile picture (press Test all once to load them)
 - New grid layout for saved accounts - switch between list and grid with the button in the top left of the Saved accounts box
