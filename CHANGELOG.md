@@ -2,6 +2,9 @@
 
 Every version of Pro Tool. The app offers new versions automatically (**Update now / Later**).
 
+## v2.3.1 - 2026-12-05
+- Webhook tab: rename your webhooks with the new Rename button. The name is only shown in Pro Tool on your PC; Discord is not changed.
+
 ## v2.3.0 - 2026-12-05
 - Webhook tab: your saved webhooks now show as cards with their Discord name and picture, in list or grid view. Every webhook has its own Send button that asks what to send, plus Send to all.
 
