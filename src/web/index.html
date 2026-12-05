@@ -147,6 +147,26 @@ textarea{resize:vertical;min-height:110px;font-family:var(--mono);font-size:13px
 .acct.on{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue) inset,0 0 18px var(--accent-soft)}
 .acct .who{flex:1;min-width:120px} .acct .who small{display:block;color:var(--muted);font-size:12px}
 .acct .bad{color:var(--err)}
+/* saved accounts: profile pictures, compact list or grid, layout menu, details window */
+.av{display:inline-grid;place-items:center;flex:none;border-radius:50%;object-fit:cover;background:var(--chip);color:var(--muted);font-weight:700}
+.av.sm{width:28px;height:28px;font-size:13px} .av.lg{width:64px;height:64px;font-size:26px} .av.xl{width:84px;height:84px;font-size:34px}
+.accts-list .acct{padding:6px 10px;gap:9px;margin-bottom:5px;cursor:pointer}
+.accts-list .acct .who{line-height:1.25}
+.accts-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:10px}
+.acct.card{flex-direction:column;justify-content:center;gap:6px;margin:0;padding:16px 10px 12px;color:var(--text);font:inherit;text-align:center;cursor:pointer;min-width:0;transition:border-color .15s,transform .15s}
+.acct.card:hover{border-color:var(--blue);transform:translateY(-2px)}
+.acct.card b,.acct.card small{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct.card small{color:var(--muted);font-size:12px}
+.acct-head{position:relative;display:flex;align-items:center;gap:10px}
+.iconbtn{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:9px;border:1px solid var(--border);background:var(--chip);color:var(--muted);cursor:pointer}
+.iconbtn:hover,.iconbtn[aria-expanded="true"]{color:var(--text);border-color:var(--blue)}
+.acct-view-menu{position:absolute;top:38px;left:0;z-index:50;display:flex;flex-direction:column;min-width:130px;padding:5px;border-radius:12px;border:1px solid var(--border);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.acct-view-menu[hidden]{display:none}
+.acct-view-menu button{border:0;background:none;color:var(--text);font:inherit;font-size:13.5px;text-align:left;padding:8px 10px;border-radius:8px;cursor:pointer}
+.acct-view-menu button:hover{background:var(--chip-h)} .acct-view-menu button[aria-checked="true"]{color:var(--blue);font-weight:600}
+.acct-hero{display:flex;align-items:center;gap:16px;margin:10px 0 14px} .acct-hero b{display:block;font-size:19px} .acct-hero small{color:var(--muted)}
+.acct-dl{display:grid;grid-template-columns:max-content 1fr;gap:7px 16px;margin:0 0 16px;font-size:13.5px}
+.acct-dl dt{color:var(--muted)} .acct-dl dd{margin:0;overflow-wrap:anywhere}
 .wins > .win[data-w="test"]{grid-column:1/-1}   /* Test names: full width so its header fits */
 #testWin .win-h h2{white-space:nowrap} #testWin .cnt{white-space:nowrap}
 /* a token that isn't working: yellow */
@@ -892,7 +912,16 @@ textarea{min-height:64px}
       </dialog>
       <div class="panel glass">
         <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:12px">
-          <h2 style="margin:0">Saved accounts</h2>
+          <div class="acct-head">
+            <button class="iconbtn" id="acctViewBtn" title="Layout: list or grid" aria-haspopup="menu" aria-expanded="false">
+              <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="1" y="1" width="6" height="6" rx="1.5"/><rect x="9" y="1" width="6" height="6" rx="1.5"/><rect x="1" y="9" width="6" height="6" rx="1.5"/><rect x="9" y="9" width="6" height="6" rx="1.5"/></svg>
+            </button>
+            <div class="acct-view-menu glass" id="acctViewMenu" role="menu" hidden>
+              <button role="menuitemradio" data-view="list">&#9776;&ensp;List</button>
+              <button role="menuitemradio" data-view="grid">&#9638;&ensp;Grid</button>
+            </div>
+            <h2 style="margin:0">Saved accounts</h2>
+          </div>
           <div class="btns">
             <button class="btn sm" id="acctShowFailed" hidden>Show only failed</button>
             <button class="btn sm danger" id="acctRemoveFailed" hidden>Remove failed</button>
@@ -901,6 +930,9 @@ textarea{min-height:64px}
           </div>
         </div>
         <div id="accts"></div>
+        <dialog class="modal glass" id="acctInfo"><div class="modal-h"><h2>Account details</h2><button class="x" data-close aria-label="Close">&times;</button></div>
+          <div id="acctInfoBody"></div>
+        </dialog>
         <p class="note">Import a .txt with one token per line (or <code>label|token</code>). Tokens already saved are skipped.</p>
         <label class="tog" style="margin-top:10px"><input type="checkbox" data-k="auto_switch"> Switch automatically when an account is rate limited</label>
       </div>
@@ -1252,6 +1284,38 @@ async function loadConfig(){
   updateCards();
 }
 let acctShowFailed = false;   // Accounts tab: show only the tokens that failed
+let acctView = localStorage.getItem("pt_acct_view") === "grid" ? "grid" : "list";
+// Discord's picture for an account (its default one if it has none); a letter until the account is tested
+function avatar(a, size){
+  const url = a.avatar ? `https://cdn.discordapp.com/avatars/${a.uid}/${a.avatar}.png?size=128`
+    : a.uid ? `https://cdn.discordapp.com/embed/avatars/${Number((BigInt(a.uid) >> 22n) % 6n)}.png` : "";
+  return url ? `<img class="av ${size}" src="${url}" alt="" loading="lazy">`
+             : `<span class="av ${size}">${esc((a.name || a.label || "?")[0].toUpperCase())}</span>`;
+}
+function acctButtons(i, sec){
+  return (i === sec.active ? '<span class="note" style="margin:0">in use</span>' : `<button class="btn sm" data-a="use" data-i="${i}">Use</button>`)
+    + `<button class="btn sm" data-a="test" data-i="${i}">Test</button><button class="btn sm danger" data-a="remove" data-i="${i}">Remove</button>`;
+}
+function acctInfo(i){
+  const d = $("#acctInfo"), sec = CFG.secrets, a = sec.accounts[i];
+  if (!a) return d.close();
+  d.dataset.i = i;
+  const row = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
+  $("#acctInfoBody").innerHTML = `<div class="acct-hero">${avatar(a, "xl")}<div><b>${esc(a.display || a.name || a.label)}</b>
+      <small>${a.name ? "@" + esc(a.name) : "Press Test to load this account's profile"}</small></div></div>
+    <dl class="acct-dl">
+      ${row("Label", esc(a.label))}
+      ${row("Username", a.name ? esc(a.name) : "-")}
+      ${row("Display name", a.display ? esc(a.display) : "-")}
+      ${row("User ID", a.uid ? `<code>${a.uid}</code>` : "-")}
+      ${row("Status", a.bad ? `<span class="tokwhy">&#9888; not working: ${esc(a.why || "rejected")}</span>` : a.tested ? '<span style="color:var(--ok)">working</span>' : "not tested yet")}
+      ${row("Last tested", a.tested ? new Date(a.tested * 1000).toLocaleString() : "never")}
+      ${row("Token ends in", `<code>…${esc(a.tail)}</code>`)}
+      ${row("In use", i === sec.active ? "yes" : "no")}
+    </dl>
+    <div class="btns">${acctButtons(i, sec)}</div>`;
+  if (!d.open) d.showModal();
+}
 function renderSecrets(sec){
   CFG.secrets = sec;
   const anyBad = sec.accounts.some(a => a.bad);
@@ -1266,15 +1330,19 @@ function renderSecrets(sec){
   if (document.activeElement !== $("#hookUrl")) $("#hookUrl").value = sec.hook || "";
   const box = $("#accts");
   const shown = sec.accounts.map((a, i) => [a, i]).filter(([a]) => !acctShowFailed || a.bad);
-  box.innerHTML = shown.length ? shown.map(([a,i]) => `
-    <div class="acct ${i===sec.active?"on":""} ${a.bad?"tokbad":""}">
+  box.className = "accts-" + acctView;
+  box.innerHTML = !shown.length ? `<div class="empty">${acctShowFailed ? "No failed accounts." : "No saved accounts yet. Paste a token above, give it a label and press Save to list."}</div>`
+    : acctView === "grid" ? shown.map(([a,i]) => `
+    <button class="acct card ${i===sec.active?"on":""} ${a.bad?"tokbad":""}" data-info="${i}" title="${esc(a.label)} - click for details">
+      ${avatar(a, "lg")}<b>${a.bad ? "&#9888; " : ""}${esc(a.name || a.label)}</b><small>${a.name ? esc(a.label) : "not tested"}</small>
+    </button>`).join("")
+    : shown.map(([a,i]) => `
+    <div class="acct ${i===sec.active?"on":""} ${a.bad?"tokbad":""}" data-info="${i}">
+      ${avatar(a, "sm")}
       <div class="who"><b>${a.bad ? "&#9888; " : ""}${esc(a.label)}</b><small>${a.bad ? `<span class="tokwhy">not working: ${esc(a.why || "rejected")}</span>` : esc(a.name || "not tested")} &middot; …${esc(a.tail)}</small></div>
-      <div class="btns">
-        ${i===sec.active ? '<span class="note" style="margin:0">in use</span>' : `<button class="btn sm" data-a="use" data-i="${i}">Use</button>`}
-        <button class="btn sm" data-a="test" data-i="${i}">Test</button>
-        <button class="btn sm danger" data-a="remove" data-i="${i}">Remove</button>
-      </div>
-    </div>`).join("") : `<div class="empty">${acctShowFailed ? "No failed accounts." : "No saved accounts yet. Paste a token above, give it a label and press Save to list."}</div>`;
+      <div class="btns">${acctButtons(i, sec)}</div>
+    </div>`).join("");
+  if ($("#acctInfo").open) acctInfo(+$("#acctInfo").dataset.i);   // keep an open details window up to date
   const sel = $("#acctSel");
   if (document.activeElement !== sel) {
     let opts = sec.accounts.map((a, i) => `<option value="${i}" ${i === sec.active ? "selected" : ""}>${a.bad ? "&#9888; " : ""}${esc(a.label)}${a.bad ? " (not working)" : a.name ? " - " + esc(a.name) : ""}</option>`).join("");
@@ -1587,9 +1655,23 @@ function wire(){
     setMsg($("#tokMsg"), r.msg || r.error, r.ok ? "ok" : "err"); loadConfig(); };
   $("#acctAdd").onclick = async () => { const r = await act("/api/accounts/add", {token: $("#tokIn").value.trim(), label: $("#acctLabel").value});
     if (r.ok) { $("#acctLabel").value = ""; $("#tokIn").value = ""; renderSecrets(r.secrets); } };
-  $("#accts").onclick = async e => { const b = e.target.closest("button[data-a]"); if (!b) return; const i = +b.dataset.i, a = b.dataset.a, acc = CFG.secrets.accounts[i];
+  const acctClick = async e => { const b = e.target.closest("button[data-a]");
+    if (!b) { const c = e.target.closest("[data-info]"); if (c) acctInfo(+c.dataset.info); return; }   // anywhere else on an account: details
+    const i = +b.dataset.i, a = b.dataset.a, acc = CFG.secrets.accounts[i];
     if (a === "remove" && !confirm(`Remove '${acc.label}' from the list?`)) return;
     const r = await act("/api/accounts/" + a, {i}); if (r.secrets) renderSecrets(r.secrets); };
+  $("#accts").onclick = acctClick;
+  const info = $("#acctInfo");
+  $("#acctInfoBody").onclick = acctClick;
+  info.querySelector("[data-close]").onclick = () => info.close();
+  info.addEventListener("click", e => { if (e.target === info) info.close(); });   // click outside to close
+  const vmenu = $("#acctViewMenu"), vbtn = $("#acctViewBtn");
+  const showView = open => { vmenu.hidden = !open; vbtn.setAttribute("aria-expanded", open);
+    vmenu.querySelectorAll("[data-view]").forEach(x => x.setAttribute("aria-checked", x.dataset.view === acctView)); };
+  vbtn.onclick = e => { e.stopPropagation(); showView(vmenu.hidden); };
+  vmenu.onclick = e => { const b = e.target.closest("[data-view]"); if (!b) return;
+    acctView = b.dataset.view; localStorage.setItem("pt_acct_view", acctView); showView(false); renderSecrets(CFG.secrets); };
+  document.addEventListener("click", e => { if (!vmenu.hidden && !vmenu.contains(e.target)) showView(false); });
   const help = $("#tokHelp");
   $("#tokHelpBtn").onclick = () => help.showModal();
   $("#tokHelpClose").onclick = () => help.close();

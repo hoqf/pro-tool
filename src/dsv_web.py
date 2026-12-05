@@ -247,7 +247,8 @@ class Secrets:
                 if tok:
                     self.accounts.append({"label": str(a.get("label") or f"Account {len(self.accounts) + 1}")[:30],
                                           "token": tok, "name": str(a.get("name") or "")[:40],
-                                          "bad": bool(a.get("bad")), "why": str(a.get("why") or "")[:120]})
+                                          "bad": bool(a.get("bad")), "why": str(a.get("why") or "")[:120],
+                                          **profile(a)})
                     if self.accounts[-1]["bad"]:
                         self.bad_why[tok] = self.accounts[-1]["why"] or "rejected"
 
@@ -259,7 +260,7 @@ class Secrets:
             if remember:
                 ch["token_enc"] = core.protect(self.token) if self.token else ""
                 ch["accounts"] = [{"label": a["label"], "enc": core.protect(a["token"]), "name": a["name"],
-                                   "bad": a["bad"], "why": a.get("why", "")} for a in self.accounts]
+                                   "bad": a["bad"], "why": a.get("why", ""), **profile(a)} for a in self.accounts]
         except Exception:
             return              # couldn't encrypt: keep what's on disk rather than save an empty account list
         patch_settings(ch)
@@ -267,13 +268,16 @@ class Secrets:
     def active_index(self):
         return next((i for i, a in enumerate(self.accounts) if self.token and a["token"] == self.token), -1)
 
-    def note(self, token, name, bad):
+    def note(self, token, user, bad):
+        """A test answered: `user` is Discord's /users/@me reply (picture, ID, display name)."""
         if not bad:
             self.bad_why.pop(token, None)                   # works again
         for a in self.accounts:
             if a["token"] == token:
-                if name:
-                    a["name"] = name[:40]
+                if user.get("username"):
+                    a["name"] = str(user["username"])[:40]
+                a.update(profile({"uid": user.get("id"), "avatar": user.get("avatar"),
+                                  "display": user.get("global_name"), "tested": int(time.time())}))
                 a["bad"] = bad
                 if not bad:
                     a["why"] = ""
@@ -310,11 +314,20 @@ class Secrets:
             "hook": self.hook, "active": self.active_index(),
             "token_bad": self.bad_why.get(self.token, "") if self.token else "",
             "accounts": [{"label": a["label"], "name": a["name"], "bad": a["bad"], "why": a.get("why", ""),
-                          "tail": a["token"][-4:]} for a in self.accounts],
+                          "tail": a["token"][-4:], **profile(a)} for a in self.accounts],
         }
 
 
 SECRETS = None
+
+
+def profile(a):
+    """An account's Discord profile, checked: these values end up in picture URLs on the page."""
+    uid, av = str(a.get("uid") or ""), str(a.get("avatar") or "")
+    return {"uid": uid if re.fullmatch(r"\d{1,20}", uid) else "",
+            "avatar": av if re.fullmatch(r"(a_)?[0-9a-f]{32}", av) else "",
+            "display": str(a.get("display") or "")[:40],
+            "tested": a.get("tested") if isinstance(a.get("tested"), int) else 0}
 
 # ------------------------------------------------------------------ dictionaries
 _dict_cache = {}
@@ -1335,8 +1348,9 @@ def test_token(token):
     try:
         r = requests.get(core.ME_URL, headers=headers(token), timeout=15)
         if r.status_code == 200:
-            who = r.json().get("username", "?")
-            SECRETS.note(token, who, False)
+            user = r.json()
+            who = user.get("username", "?")
+            SECRETS.note(token, user, False)
             return {"ok": True, "msg": f"Connected as {who}", "name": who}
         if r.status_code in (401, 403):
             why = token_problem(r)
