@@ -2,6 +2,9 @@
 
 Every version of Pro Tool. The app offers new versions automatically (**Update now / Later**).
 
+## v2.2.6 - 2026-12-04
+- Fixed: Setup could pick a wrong install folder (C:\Users\you\...) and then fail to install
+
 ## v2.2.5 - 2026-12-04
 - Saved accounts now load each account's real Discord profile picture by themselves when Pro Tool opens - no need to press Test
 
