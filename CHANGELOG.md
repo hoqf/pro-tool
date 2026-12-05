@@ -2,6 +2,9 @@
 
 Every version of Pro Tool. The app offers new versions automatically (**Update now / Later**).
 
+## v2.3.0 - 2026-12-05
+- Webhook tab: your saved webhooks now show as cards with their Discord name and picture, in list or grid view. Every webhook has its own Send button that asks what to send, plus Send to all.
+
 ## v2.2.9 - 2026-12-05
 - New Send a message panel on the Webhook tab: type anything and post it through all your webhooks
 
