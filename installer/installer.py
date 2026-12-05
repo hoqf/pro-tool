@@ -1,5 +1,6 @@
 # Pro Tool Setup - a small themed installer. It carries the Pro Tool app inside it, lets you pick a
 # folder, copies the app there, makes shortcuts, and can launch it. The app updates itself after that.
+import ctypes
 import os
 import shutil
 import subprocess
@@ -98,7 +99,9 @@ class Api:
             return {"ok": False, "error": f"Couldn't write to that folder ({e.strerror or e})."}
         self.installed = dest
         if opts.get("desktop"):
-            desktop = os.path.join(os.path.expanduser("~"), "Desktop")
+            buf = ctypes.create_unicode_buffer(260)   # the real desktop, which OneDrive may have moved
+            ctypes.windll.shell32.SHGetFolderPathW(None, 0x10, None, 0, buf)   # 0x10 = CSIDL_DESKTOPDIRECTORY
+            desktop = buf.value or os.path.join(os.path.expanduser("~"), "Desktop")
             make_shortcut(os.path.join(desktop, "Pro Tool.lnk"), dest, folder)
         if opts.get("startmenu"):
             progs = os.path.join(os.environ.get("APPDATA", ""), "Microsoft", "Windows",
