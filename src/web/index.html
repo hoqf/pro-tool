@@ -943,7 +943,7 @@ textarea{min-height:64px}
     <section class="page" data-page="webhook">
       <h1>Webhook</h1><p class="sub">Get a Discord message when a name is found.</p>
       <div class="panel glass">
-        <label class="field"><span>Webhook URL</span><input type="url" id="hookUrl" placeholder="https://discord.com/api/webhooks/…" autocomplete="off"></label>
+        <label class="field"><span>Webhook URLs - one per line, every message goes to all of them (up to 10)</span><textarea id="hookUrl" rows="3" spellcheck="false" placeholder="https://discord.com/api/webhooks/…&#10;https://discord.com/api/webhooks/…" autocomplete="off"></textarea></label>
         <label class="tog" style="margin-top:10px"><input type="checkbox" data-k="hook_on"> Message me for every available name</label>
         <label class="tog"><input type="checkbox" data-k="hook_done"> Send a summary when a scan ends</label>
         <label class="tog"><input type="checkbox" data-k="hook_live"> Keep a live scoreboard message (updates every few seconds)</label>

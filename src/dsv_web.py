@@ -728,7 +728,7 @@ class LiveBoard:
     EVERY = 5                                  # seconds between edits - far inside Discord's limits
 
     def __init__(self):
-        self.msg_id, self.hook, self.was_running, self.warned = None, "", False, False
+        self.msgs, self.was_running, self.warned = {}, False, False   # msgs: webhook URL -> its scoreboard message
 
     @staticmethod
     def _split(url):
@@ -736,26 +736,31 @@ class LiveBoard:
         return base.rstrip("/"), query
 
     def tick(self):
-        cfg, hook, running = merged_settings(), SECRETS.hook, SCANNER.running()
-        if not (cfg.get("hook_live") and hook) or cfg.get("test_mode"):
-            self.msg_id, self.was_running = None, running
+        cfg, urls, running = merged_settings(), hooks(), SCANNER.running()
+        if not (cfg.get("hook_live") and urls) or cfg.get("test_mode"):
+            self.msgs, self.was_running = {}, running
             return
         if running and not self.was_running:
-            self.msg_id = None                 # a new scan gets a new message
+            self.msgs = {}                     # a new scan gets new messages
         if not running and not self.was_running:
             return                             # nothing to show between scans
         embed = scoreboard_embed(SCANNER.snapshot(10 ** 12))
+        for hook in urls:
+            self._send(hook, embed, cfg)
+        self.was_running = running             # the scan just ended: that was its final update
+
+    def _send(self, hook, embed, cfg):
         base, query = self._split(hook)
-        if self.msg_id and hook == self.hook:
-            r = requests.patch(f"{base}/messages/{self.msg_id}" + (f"?{query}" if query else ""),
+        if self.msgs.get(hook):
+            r = requests.patch(f"{base}/messages/{self.msgs[hook]}" + (f"?{query}" if query else ""),
                                json={"embeds": [embed]}, timeout=15)
             if r.status_code == 404:           # someone deleted the message: post a new one next time
-                self.msg_id = None
+                self.msgs.pop(hook)
         else:
             body = {"embeds": [embed], "username": (cfg.get("hook_name") or "Pro Tool")[:80]}
             r = requests.post(f"{base}?wait=true" + (f"&{query}" if query else ""), json=body, timeout=15)
             if r.ok:
-                self.msg_id, self.hook = r.json().get("id"), hook
+                self.msgs[hook] = r.json().get("id")
                 SCANNER.add_log("Live scoreboard posted to your webhook's channel.")
         if r.status_code == 429:
             try:
@@ -767,7 +772,6 @@ class LiveBoard:
             SCANNER.add_log(f"Live scoreboard: Discord answered HTTP {r.status_code} - check the webhook URL.", "err")
         elif r.ok:
             self.warned = False
-        self.was_running = running             # the scan just ended: that was its final update
 
     def run(self):
         while True:
@@ -951,12 +955,12 @@ class Scanner:
         token = SECRETS.token
         if not token:
             raise PlanError("No token", "Add your token first (Account tab), or turn on Test mode in Personalization.")
-        hook = ""
+        hook = []
         if cfg["hook_on"]:
-            hook = SECRETS.hook
-            if not hook or not core.WEBHOOK_RE.match(hook):
-                raise PlanError("Webhook", "Webhook notifications are on but no valid Discord webhook URL is "
-                                           "set (Webhook tab).")
+            hook = hooks()
+            if not hook:
+                raise PlanError("Webhook", "Webhook notifications are on but no Discord webhook URL is set (Webhook tab).")
+            check_hooks(hook)
         s = build_plan(cfg) if names is None else names_plan(cfg, names)
         s["rating"] = rating_range(cfg) if names is None else None
         s["token"], s["hook"], s["hook_cfg"] = token, hook, hook_cfg(cfg)
@@ -1240,11 +1244,12 @@ class Scanner:
                         except OSError as e:
                             self.add_log(f"Couldn't save '{name}' to {rfile}: {e}", "err")
                         if s["hook"]:
-                            try:
-                                requests.post(s["hook"], json=core.build_webhook_payload(
-                                    s["hook_cfg"], core.hook_ctx(name, n)), timeout=15).raise_for_status()
-                            except Exception as e:
-                                self.add_log(f"Webhook failed: {e}", "err")
+                            payload = core.build_webhook_payload(s["hook_cfg"], core.hook_ctx(name, n))
+                            for url in s["hook"]:
+                                try:
+                                    requests.post(url, json=payload, timeout=15).raise_for_status()
+                                except Exception as e:
+                                    self.add_log(f"Webhook failed: {e}", "err")
                         tally("available")
                         found_names.append(name)
                         self._result(name, "available")
@@ -1277,7 +1282,11 @@ class Scanner:
                 embed = {"title": "Scan finished", "description": desc[:4000],
                          "color": s["hook_cfg"]["color"] & 0xFFFFFF,
                          "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()}
-                requests.post(s["hook"], json={"embeds": [embed]}, timeout=15).raise_for_status()
+                for url in s["hook"]:
+                    try:
+                        requests.post(url, json={"embeds": [embed]}, timeout=15).raise_for_status()
+                    except Exception as e:
+                        self.add_log(f"Summary webhook failed: {e}", "err")
             except Exception as e:
                 self.add_log(f"Summary webhook failed: {e}", "err")
         with LOCK:
@@ -1361,14 +1370,24 @@ def test_token(token):
         return {"ok": False, "msg": f"Connection error: {e}"}
 
 
-def need_hook():
-    url = SECRETS.hook
-    if not url:
+def hooks():
+    """Every saved webhook URL (the Webhook tab takes one per line)."""
+    return SECRETS.hook.split()
+
+
+def check_hooks(urls):
+    bad = next((u for u in urls if not core.WEBHOOK_RE.match(u)), None)
+    if bad:
+        raise PlanError("Webhook", f"'{bad[:60]}' doesn't look like a Discord webhook URL. "
+                                   "Each one should start with https://discord.com/api/webhooks/")
+
+
+def need_hooks():
+    urls = hooks()
+    if not urls:
         raise PlanError("Webhook", "Enter a webhook URL first.")
-    if not core.WEBHOOK_RE.match(url):
-        raise PlanError("Webhook", "That doesn't look like a Discord webhook URL. "
-                                   "It should start with https://discord.com/api/webhooks/")
-    return url
+    check_hooks(urls)
+    return urls
 
 
 def handle_post(path, body):
@@ -1546,24 +1565,24 @@ def handle_post(path, body):
 
     # -- webhook
     if path == "/api/webhook":
-        url = str(body.get("url", "")).strip()
-        if url and not core.WEBHOOK_RE.match(url):
-            raise PlanError("Webhook", "That doesn't look like a Discord webhook URL. "
-                                       "It should start with https://discord.com/api/webhooks/")
-        SECRETS.hook = url
+        urls = list(dict.fromkeys(str(body.get("url", "")).split()))[:10]   # one per line, no repeats
+        check_hooks(urls)
+        SECRETS.hook = "\n".join(urls)
         SECRETS.save()
         return {"ok": True}
     if path == "/api/webhook/test":
-        url = need_hook()
-        try:
-            r = requests.post(url, json=core.build_webhook_payload(hook_cfg(cfg), core.hook_ctx("example", SCANNER.stats)),
-                              timeout=15)
-            ok = r.status_code in (200, 204)
-            return {"ok": ok, "msg": "Test message sent." if ok else f"Test failed (HTTP {r.status_code})."}
-        except Exception as e:
-            return {"ok": False, "msg": f"Webhook error: {e}"}
+        urls, failed = need_hooks(), []
+        payload = core.build_webhook_payload(hook_cfg(cfg), core.hook_ctx("example", SCANNER.stats))
+        for n, url in enumerate(urls, 1):
+            try:
+                requests.post(url, json=payload, timeout=15).raise_for_status()
+            except Exception as e:
+                failed.append(f"#{n}: {e}")
+        if not failed:
+            return {"ok": True, "msg": "Test message sent." if len(urls) == 1 else f"Test message sent to all {len(urls)} webhooks."}
+        return {"ok": False, "msg": f"Test failed for {len(failed)} of {len(urls)} webhook(s) - " + "; ".join(failed)[:300]}
     if path == "/api/webhook/load":
-        url = need_hook()
+        url = need_hooks()[0]
         try:
             r = requests.get(url.split("?")[0], timeout=15)
             if r.status_code == 200:
@@ -1572,7 +1591,7 @@ def handle_post(path, body):
         except Exception as e:
             return {"ok": False, "msg": f"Couldn't load it: {e}"}
     if path == "/api/webhook/identity":
-        url = need_hook()
+        urls = need_hooks()
         name = str(body.get("name", "")).strip()
         rb = {}
         if name:
@@ -1592,17 +1611,21 @@ def handle_post(path, body):
             rb["avatar"] = f"data:{mime};base64," + base64.b64encode(data).decode()
         if not rb:
             raise PlanError("Webhook", "Type a name and/or choose a picture first.")
-        try:
-            r = requests.patch(url.split("?")[0], json=rb, timeout=30)
-            if r.status_code == 200:
-                return {"ok": True, "msg": "Webhook updated."}
+        failed = []
+        for n, url in enumerate(urls, 1):
             try:
-                why = r.json().get("message", "")
-            except ValueError:
-                why = ""
-            return {"ok": False, "msg": f"Discord refused the change (HTTP {r.status_code}) {why}".strip()}
-        except Exception as e:
-            return {"ok": False, "msg": f"Couldn't update the webhook: {e}"}
+                r = requests.patch(url.split("?")[0], json=rb, timeout=30)
+                if r.status_code != 200:
+                    try:
+                        why = r.json().get("message", "")
+                    except ValueError:
+                        why = ""
+                    failed.append(f"#{n}: Discord refused it (HTTP {r.status_code}) {why}".strip())
+            except Exception as e:
+                failed.append(f"#{n}: {e}")
+        if not failed:
+            return {"ok": True, "msg": "Webhook updated." if len(urls) == 1 else f"All {len(urls)} webhooks updated."}
+        return {"ok": False, "msg": "; ".join(failed)[:300]}
 
     # -- dictionary
     if path == "/api/dict/use":
