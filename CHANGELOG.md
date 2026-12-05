@@ -2,6 +2,9 @@
 
 Every version of Pro Tool. The app offers new versions automatically (**Update now / Later**).
 
+## v2.2.9 - 2026-12-05
+- New Send a message panel on the Webhook tab: type anything and post it through all your webhooks
+
 ## v2.2.8 - 2026-12-05
 - Multiple webhooks: put one webhook URL per line (up to 10) and every ping, summary and live scoreboard goes to all of them
 
