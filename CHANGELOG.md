@@ -2,6 +2,12 @@
 
 Every version of Pro Tool. The app offers new versions automatically (**Update now / Later**).
 
+## v2.2.4 - 2026-12-04
+- Saved accounts now show each account's profile picture (press Test all once to load them)
+- New grid layout for saved accounts - switch between list and grid with the button in the top left of the Saved accounts box
+- Click any saved account to see all its details: username, display name, user ID, status and when it was last tested
+- Setup now puts the desktop shortcut on your real desktop, even when OneDrive has moved it
+
 ## v2.2.3 - 2026-12-04
 - Saved accounts and settings are no longer lost if Windows can't encrypt them or the settings file gets damaged (a damaged file is kept as dsv_settings.json.bad)
 - You now see an error if a free name can't be saved to your results file
