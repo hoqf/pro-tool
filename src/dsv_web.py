@@ -581,10 +581,12 @@ def built_words(cfg, lo, hi, must, exclude, pool):
 
 
 def version_tuple(v):
+    """Versions are plain numbers (1, 2, 3...); the old 2.x.y numbers count as older than all of them."""
     try:
-        return tuple(int(x) for x in str(v).strip().lstrip("v").split("."))
+        parts = tuple(int(x) for x in str(v).strip().lstrip("v").split("."))
     except ValueError:
         return (0,)
+    return parts if len(parts) == 1 else (0,) + parts
 
 
 def update_manifest_url():

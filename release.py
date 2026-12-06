@@ -1,9 +1,9 @@
 """Publish a Pro Tool update.
 
     python release.py --make-key                 (once) create your private signing key
-    python release.py 2.2.0 "What changed"       build, sign and publish version 2.2.0 (and add it to CHANGELOG.md)
-    python release.py 2.2.0                      same, using the v2.2.0 entry you already wrote in CHANGELOG.md
-    python release.py 2.2.0 "What changed" --dry-run    everything except uploading
+    python release.py 2 "What changed"           build, sign and publish version 2 (and add it to CHANGELOG.md)
+    python release.py 2                          same, using the v2 entry you already wrote in CHANGELOG.md
+    python release.py 2 "What changed" --dry-run    everything except uploading
 
 Everyone running a copy with the update system gets an "Update now / Later" prompt the next time they
 open it. Updates are signed with your private key (kept OUTSIDE this folder, see KEY_FILE); copies of
@@ -77,7 +77,8 @@ def set_app_const(name, value):
 
 
 def vt(v):
-    return tuple(int(x) for x in v.split("."))
+    parts = tuple(int(x) for x in v.split("."))
+    return parts if len(parts) == 1 else (0,) + parts      # the old 2.x.y numbers come before 1, 2, 3...
 
 
 def gh():
@@ -199,7 +200,7 @@ def sign(exe, version, notes, repo, asset):
 
 def main():
     ap = argparse.ArgumentParser(description="Build, sign and publish a Pro Tool update.")
-    ap.add_argument("version", nargs="?", help="new version, e.g. 2.2.0")
+    ap.add_argument("version", nargs="?", help="next version number, e.g. 2 (one more than the last)")
     ap.add_argument("notes", nargs="?", default="", help="what changed (shown in the update prompt)")
     ap.add_argument("--make-key", action="store_true", help="create your signing key (once)")
     ap.add_argument("--dry-run", action="store_true", help="build and sign, but don't upload")
@@ -207,8 +208,8 @@ def main():
     a = ap.parse_args()
     if a.make_key:
         return make_key()
-    if not a.version or not re.fullmatch(r"\d+\.\d+\.\d+", a.version):
-        sys.exit('Give a version like 2.2.0, e.g.: python release.py 2.2.0 "Faster scans"')
+    if not a.version or not re.fullmatch(r"[1-9]\d*", a.version):
+        sys.exit('Give the next version number, e.g.: python release.py 2 "Faster scans"')
     if not app_const("UPDATE_PUBKEY"):
         sys.exit("No signing key yet. Run: python release.py --make-key")
     load_key()

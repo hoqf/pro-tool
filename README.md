@@ -202,7 +202,7 @@ python src/dsv_web.py
 **Publishing an update** (maintainer only)
 ```
 python release.py --make-key                  # once: creates your private signing key
-python release.py 2.2.0 "What changed"        # build, sign, publish, update CHANGELOG.md
+python release.py 2 "What changed"            # build, sign, publish, update CHANGELOG.md
 ```
 The signing key is kept outside this folder (`%USERPROFILE%\.protool-release`) and must never be shared.
 
