@@ -995,7 +995,7 @@ class Scanner:
         extra = f", must contain '{s['must']}' ({s['place']})" if s["must"] else ""
         if s["prefix"] or s["suffix"]:
             extra += f", start '{s['prefix']}' end '{s['suffix']}'"
-        pace = f"delay {s['dmin'] * 1000:g}-{s['dmax'] * 1000:g} ms"
+        pace = f"delay {s['dmin']:g}-{s['dmax']:g} s"
         if names is not None:
             self.add_log(f"Checking {len(names):,} listed name(s), {pace}")
         elif s["words"] is not None:

@@ -851,7 +851,7 @@ textarea{min-height:64px}
           <label class="field"><span>Delay from (ms)</span><input type="number" step="100" min="200" data-k="dmin" data-scale="1000"></label>
           <label class="field"><span>to (ms)</span><input type="number" step="100" min="200" data-k="dmax" data-scale="1000"></label>
         </div>
-        <p class="note">A random delay in this range between checks (1000 ms = 1 s). A longer delay is gentler on your account.</p>
+        <p class="note">A random delay of <b id="delaySecs"></b> between checks (1000 ms = 1 s). A longer delay is gentler on your account.</p>
       </dialog>
 
       <dialog class="modal glass cat-modal" id="cat-stopping"><div class="modal-h"><h2>Stopping</h2><button class="x" data-close aria-label="Close">&times;</button></div>
@@ -1201,7 +1201,9 @@ function updateCards(){
   set("words", S.dict_lang ? `${dictName} \u00b7 ${S.wmin}\u2013${S.wmax}/name` : "off", !!S.dict_lang);
   set("builder", S.build_on ? "on" : "off", !!S.build_on);
   set("describe", (S.describe || "").trim() ? `\u201c${S.describe}\u201d` : "off", !!(S.describe || "").trim());
-  set("speed", `${Math.round(S.dmin * 1000)}\u2013${Math.round(S.dmax * 1000)} ms`, true);
+  const secs = `${+(+S.dmin).toFixed(2)}\u2013${+(+S.dmax).toFixed(2)} s`;   // typed in ms, shown in seconds
+  set("speed", secs, true);
+  $("#delaySecs").textContent = secs;
   const lo = +S.min_rating || 0, hi = S.max_rating === undefined ? 10 : +S.max_rating;
   const stop = [];
   if (!(lo === 0 && hi === 10)) stop.push(`rated ${lo}\u2013${hi}`);
