@@ -2,6 +2,9 @@
 
 Every version of Pro Tool. The app offers new versions automatically (**Update now / Later**).
 
+## v2.3.2 - 2026-12-06
+- The delay between checks is now shown in seconds on the Speed card, in the Speed pop-up and in the log. You still type it in milliseconds.
+
 ## v2.3.1 - 2026-12-05
 - Webhook tab: rename your webhooks with the new Rename button. The name is only shown in Pro Tool on your PC; Discord is not changed.
 
