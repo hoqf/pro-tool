@@ -2,6 +2,9 @@
 
 Every version of Pro Tool. The app offers new versions automatically (**Update now / Later**).
 
+## v1 - 2026-12-06
+- Version numbers are now simple: this is Version 1, and every update goes up by one. If you're on 2.3.2, download ProToolSetup.exe below once; after that updates install by themselves.
+
 ## v2.3.2 - 2026-12-06
 - The delay between checks is now shown in seconds on the Speed card, in the Speed pop-up and in the log. You still type it in milliseconds.
 
