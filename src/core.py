@@ -27,7 +27,7 @@ WEBHOOK_RE = re.compile(r"^https://(?:(?:ptb|canary)\.)?discord(?:app)?\.com/api
 MAX_ACCOUNTS = 50      # saved tokens in the account list
 MAX_PRESETS = 30       # saved search presets
 MAX_WORDS = 8          # most words a single name may be built from
-MIN_INTERVAL = 0.2     # shortest delay between checks that can be set (seconds)
+MIN_INTERVAL = 0.001   # 1 ms: shortest delay between checks; Discord's own rate limits (429 / X-RateLimit headers) still pace them
 MAX_INTERVAL = 120.0   # longest the pacer will stretch the delay after repeated 429s
 MAX_DELAY = 600.0      # longest delay that can be set
 # Real spell-check dictionaries (Hunspell .dic) from github.com/wooorm/dictionaries.
