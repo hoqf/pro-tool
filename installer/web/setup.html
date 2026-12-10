@@ -193,7 +193,7 @@
   const stub = {
     info: async () => ({version: "0.0.0 (preview)", defaultDir: "C:\\\\Users\\\\you\\\\AppData\\\\Local\\\\Pro Tool"}),
     browse: async () => "C:\\\\Users\\\\you\\\\Desktop\\\\Pro Tool",
-    install: async () => (await new Promise(r => setTimeout(r, 1400)), {ok: true, path: "C:\\\\Users\\\\you\\\\AppData\\\\Local\\\\Pro Tool\\\\Pro Tool v2.exe"}),
+    install: async () => (await new Promise(r => setTimeout(r, 1400)), {ok: true, path: "C:\\\\Users\\\\you\\\\AppData\\\\Local\\\\Pro Tool\\\\Pro Tool.exe"}),
     launch: async () => {}, open_folder: async () => {}, close: () => {},
   };
   const API = () => (window.pywebview && window.pywebview.api) || stub;

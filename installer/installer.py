@@ -12,7 +12,8 @@ import webview
 
 FROZEN = getattr(sys, "frozen", False)
 BASE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
-APP_NAME = "Pro Tool v2.exe"
+APP_NAME = "Pro Tool.exe"
+OLD_NAME = "Pro Tool v2.exe"                 # what the app was called before; Setup replaces it
 CREATE_NO_WINDOW = 0x08000000
 DETACHED = 0x00000008 | 0x00000200          # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
 
@@ -98,16 +99,21 @@ class Api:
         except OSError as e:
             return {"ok": False, "error": f"Couldn't write to that folder ({e.strerror or e})."}
         self.installed = dest
+        buf = ctypes.create_unicode_buffer(260)   # the real desktop, which OneDrive may have moved
+        ctypes.windll.shell32.SHGetFolderPathW(None, 0x10, None, 0, buf)   # 0x10 = CSIDL_DESKTOPDIRECTORY
+        desktop = buf.value or os.path.join(os.path.expanduser("~"), "Desktop")
+        progs = os.path.join(os.environ.get("APPDATA", ""), "Microsoft", "Windows", "Start Menu", "Programs")
+        old = os.path.join(folder, OLD_NAME)
+        if os.path.isfile(old):                   # an older install here: drop it and its shortcuts (same settings folder)
+            for f in (old, os.path.join(desktop, "Pro Tool v2.lnk"), os.path.join(progs, "Pro Tool v2.lnk")):
+                try:
+                    os.remove(f)
+                except OSError:
+                    pass                          # still open, or not there: harmless
         if opts.get("desktop"):
-            buf = ctypes.create_unicode_buffer(260)   # the real desktop, which OneDrive may have moved
-            ctypes.windll.shell32.SHGetFolderPathW(None, 0x10, None, 0, buf)   # 0x10 = CSIDL_DESKTOPDIRECTORY
-            desktop = buf.value or os.path.join(os.path.expanduser("~"), "Desktop")
             make_shortcut(os.path.join(desktop, "Pro Tool.lnk"), dest, folder)
-        if opts.get("startmenu"):
-            progs = os.path.join(os.environ.get("APPDATA", ""), "Microsoft", "Windows",
-                                 "Start Menu", "Programs")
-            if os.path.isdir(progs):
-                make_shortcut(os.path.join(progs, "Pro Tool.lnk"), dest, folder)
+        if opts.get("startmenu") and os.path.isdir(progs):
+            make_shortcut(os.path.join(progs, "Pro Tool.lnk"), dest, folder)
         return {"ok": True, "path": dest}
 
     def open_folder(self):

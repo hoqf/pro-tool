@@ -47,7 +47,7 @@ ROOT = os.path.dirname(HERE) if not getattr(sys, "frozen", False) and os.path.ba
 APP_VERSION = "1"
 UPDATE_REPO = "hoqf/pro-tool"
 UPDATE_PUBKEY = "UIyHAE1nXAPFRJCc8ZkIEe3WjiwJoxXZoIqKpOpk8Ww="
-UPDATE_ASSET = "ProToolV2.exe"
+UPDATE_ASSET = "ProTool.exe"
 WEB_DIR = os.path.join(getattr(sys, "_MEIPASS", HERE), "web")
 
 # ------------------------------------------------------------------ data files
@@ -2438,13 +2438,13 @@ def main():
                 pass
             open_app_window(url)
             return
-        print(f"Couldn't start on port {a.port}: {e}\nIs Pro Tool v2 already running? Try --port 8767")
+        print(f"Couldn't start on port {a.port}: {e}\nIs Pro Tool already running? Try --port 8767")
         sys.exit(1)
     finish_pending_reset()                     # first copy only, before its window opens
     threading.Thread(target=LiveBoard().run, daemon=True, name="live-scoreboard").start()
     if app_mode:
         srv.daemon_threads = True
-        print(f"Pro Tool v2 app started {time.strftime('%Y-%m-%d %H:%M:%S')} - data folder: {DATA_DIR}")
+        print(f"Pro Tool app started {time.strftime('%Y-%m-%d %H:%M:%S')} - data folder: {DATA_DIR}")
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         url = f"http://127.0.0.1:{a.port}/"
         try:

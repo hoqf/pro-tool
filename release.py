@@ -117,7 +117,7 @@ def build(out_dir):
     # pywebview's files without its __pycache__ (compiled files there record paths on this PC, e.g. your user name)
     wv = os.path.join(work, "webview")
     shutil.copytree(os.path.dirname(webview.__file__), wv, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-    cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--onefile", "--windowed", "--name", "Pro Tool v2",
+    cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--onefile", "--windowed", "--name", "Pro Tool",
            "--icon", os.path.join(SRC, "web", "icons", "app.ico"),
            "--add-data", f"{os.path.join(SRC, 'web')};web",
            "--add-data", f"{wv};webview", "--collect-all", "webview", "--copy-metadata", "pywebview",
@@ -127,7 +127,7 @@ def build(out_dir):
     print("Building the exe (about a minute)...")
     r = subprocess.run(cmd, cwd=SRC, capture_output=True, text=True)
     shutil.rmtree(work, ignore_errors=True)
-    exe = os.path.join(out_dir, "Pro Tool v2.exe")
+    exe = os.path.join(out_dir, "Pro Tool.exe")
     if r.returncode != 0 or not os.path.isfile(exe):
         print(r.stdout[-3000:], r.stderr[-3000:])
         sys.exit("Build failed.")
@@ -142,7 +142,7 @@ def build_installer(app_exe, out_dir, version):
     shutil.copytree(os.path.dirname(webview.__file__), wv, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     payload = os.path.join(work, "payload")
     os.makedirs(payload)
-    shutil.copyfile(app_exe, os.path.join(payload, "Pro Tool v2.exe"))
+    shutil.copyfile(app_exe, os.path.join(payload, "Pro Tool.exe"))   # same name as the installer's APP_NAME
     with open(os.path.join(payload, "version.txt"), "w", encoding="utf-8") as f:
         f.write(version)
     icon = os.path.join(SRC, "web", "icons", "app.ico")
@@ -248,7 +248,7 @@ def main():
         set_app_const("APP_VERSION", current)
         print(f"Built v{a.version}: app + installer (dry run - nothing uploaded). Files are in {out}")
         return
-    shutil.copyfile(exe, os.path.join(HERE, "Pro Tool v2.exe"))     # the project's own copy
+    shutil.copyfile(exe, os.path.join(HERE, "Pro Tool.exe"))     # the project's own copy
     shutil.copyfile(setup, os.path.join(HERE, SETUP_ASSET))
     if os.path.isfile(SHARE_ZIP):                                    # the copy you hand out: the installer
         try:

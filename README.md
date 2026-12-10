@@ -153,7 +153,7 @@ may rate limit or flag, so **use an alt account** and keep a sensible delay betw
 Open **Accounts -> How to get a token** in the app for a step-by-step guide. Never share your token with anyone.
 
 #### Where is my data stored?
-In a `dist` folder next to `ProToolV2.exe`: settings, results, history and your encrypted accounts.
+In a `dist` folder next to `Pro Tool.exe`: settings, results, history and your encrypted accounts.
 To move Pro Tool, move the exe **and** that folder together. Deleting the folder resets everything.
 
 #### How do updates work?
