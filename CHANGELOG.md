@@ -2,6 +2,9 @@
 
 Every version of Pro Tool. The app offers new versions automatically (**Update now / Later**).
 
+## build 4 - 2026-12-12
+- Setup can now repair or uninstall Pro Tool: open ProToolSetup.exe when Pro Tool is already installed.
+
 ## build 3 - 2026-12-12
 - Side menu icons, and Pro Tool no longer shows a version number. Updates still arrive by themselves.
 

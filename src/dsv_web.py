@@ -45,7 +45,7 @@ ROOT = os.path.dirname(HERE) if not getattr(sys, "frozen", False) and os.path.ba
 # release.py sets these. Updates are signed: the app only installs an update whose signature matches
 # UPDATE_PUBKEY, so nobody but the holder of the private signing key can push one.
 APP_VERSION = ""          # the version name people see
-APP_BUILD = "3"            # hidden update number: release.py adds 1 each time; only this decides "update available"
+APP_BUILD = "4"            # hidden update number: release.py adds 1 each time; only this decides "update available"
 UPDATE_REPO = "hoqf/pro-tool"
 UPDATE_PUBKEY = "UIyHAE1nXAPFRJCc8ZkIEe3WjiwJoxXZoIqKpOpk8Ww="
 UPDATE_ASSET = "ProTool.exe"
