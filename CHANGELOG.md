@@ -2,6 +2,9 @@
 
 Every version of Pro Tool. The app offers new versions automatically (**Update now / Later**).
 
+## build 3 - 2026-12-12
+- Side menu icons, and Pro Tool no longer shows a version number. Updates still arrive by themselves.
+
 ## v1 - 2026-12-06
 - Version numbers are now simple: this is Version 1, and every update goes up by one. If you're on 2.3.2, download ProToolSetup.exe below once; after that updates install by themselves.
 
