@@ -14,6 +14,7 @@
     --mono:ui-monospace,"Cascadia Mono",Consolas,monospace;
   }
   *{box-sizing:border-box}
+  [hidden]{display:none!important}
   html,body{height:100%;margin:0}
   body{background:#000;color:var(--text);font-family:var(--body);font-size:14px;overflow:hidden;user-select:none;-webkit-user-select:none}
   .win{display:flex;flex-direction:column;height:100vh}
@@ -80,6 +81,18 @@
   .donepath{font-family:var(--mono);font-size:12px;color:var(--muted);word-break:break-all;max-width:80%}
   .msg{min-height:18px;font-size:13px;color:var(--muted)}
   .msg.err{color:var(--err)}
+  /* already installed: repair / uninstall */
+  .choices{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+  .choice{display:flex;align-items:center;gap:14px;text-align:left;width:100%;padding:14px 16px}
+  .choice b{display:block;font:700 14px var(--display);letter-spacing:.03em}
+  .choice small{display:block;color:var(--muted);font-weight:400;font-size:12.5px;margin-top:2px}
+  .choice svg{width:22px;height:22px;flex:none;stroke:var(--text)}
+  .choice.danger:hover:not(:disabled){border-color:#5a2a2a;background:#1a1010}
+  .confirm{margin-top:14px;padding:14px 16px;border:1px solid #3a2222;border-radius:12px;background:#120a0a}
+  .confirm[hidden]{display:none}
+  .btn.red{background:#8f2a2a;border-color:transparent;color:#fff} .btn.red:hover:not(:disabled){background:#a83232}
+  .donelist{margin:0;padding:0;list-style:none;text-align:left;font-size:13px;color:#cfcfcf;display:flex;flex-direction:column;gap:6px;max-width:85%}
+  .donelist li::before{content:"\2713";color:var(--ok);margin-right:8px}
   @media (prefers-reduced-motion:reduce){.scene{transition-duration:.001s}.spin{animation-duration:2s}}
 </style>
 </head>
@@ -185,6 +198,45 @@
         </div>
       </div>
     </section>
+    <!-- 5. already installed: repair / uninstall -->
+    <section class="scene" data-scene="4">
+      <h1>Pro Tool is already installed</h1>
+      <p class="sub">Found in <span class="donepath" id="foundPath" style="max-width:none"></span></p>
+      <div class="choices">
+        <button class="btn choice" id="doRepair"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.2 5.2L3 18l3 3 6.5-6.5a4 4 0 0 0 5.2-5.2l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>
+          <span><b>Repair</b><small>Put back a fresh copy of the app and its shortcuts. Your accounts, settings and results stay.</small></span></button>
+        <button class="btn choice danger" id="askUninstall"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>
+          <span><b>Uninstall</b><small>Remove Pro Tool and its shortcuts from this PC.</small></span></button>
+      </div>
+      <div class="confirm" id="uninstallBox" hidden>
+        <label class="opt"><input type="checkbox" id="optData"> Also delete my saved accounts, settings and results</label>
+        <div class="foot" style="margin-top:12px">
+          <button class="btn" id="cancelUninstall">Cancel</button><span class="spacer"></span>
+          <button class="btn red" id="doUninstall">Uninstall</button>
+        </div>
+      </div>
+      <div class="grow"></div>
+      <div class="foot"><button class="link" id="installElsewhere">Install somewhere else instead</button></div>
+    </section>
+
+    <!-- 6. repairing / uninstalling -->
+    <section class="scene" data-scene="5">
+      <div class="center" id="working">
+        <div class="spin"></div>
+        <h2 id="workTitle">Repairing Pro Tool…</h2>
+      </div>
+      <div class="center" id="workDone" hidden>
+        <div class="tick"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9.5 18 20 6.5"/></svg></div>
+        <h1 style="margin:0" id="workDoneTitle"></h1>
+        <ul class="donelist" id="workList"></ul>
+        <div class="foot" style="justify-content:center;margin-top:8px" id="workBtns"></div>
+      </div>
+      <div class="center" id="workFailed" hidden>
+        <h1 style="margin:0" id="workFailTitle"></h1>
+        <p class="msg err" id="workFailMsg" style="max-width:80%"></p>
+        <div class="foot" style="justify-content:center;margin-top:8px"><button class="btn" id="workBack">Back</button></div>
+      </div>
+    </section>
   </div>
 </div>
 
@@ -195,6 +247,8 @@
     browse: async () => "C:\\\\Users\\\\you\\\\Desktop\\\\Pro Tool",
     install: async () => (await new Promise(r => setTimeout(r, 1400)), {ok: true, path: "C:\\\\Users\\\\you\\\\AppData\\\\Local\\\\Pro Tool\\\\Pro Tool.exe"}),
     launch: async () => {}, open_folder: async () => {}, close: () => {},
+    repair: async () => (await new Promise(r => setTimeout(r, 1200)), {ok: true, path: "", done: ["Replaced the app with a fresh copy", "Your settings, accounts and results are fine - left untouched"]}),
+    uninstall: async () => (await new Promise(r => setTimeout(r, 1200)), {ok: true, kept: true}),
   };
   const API = () => (window.pywebview && window.pywebview.api) || stub;
 
@@ -223,6 +277,34 @@
     $("#failBack").onclick = () => { $("#failed").hidden = true; $("#installing").hidden = false; go(2); };
     $("#openFolder").onclick = () => API().open_folder();
     $("#launch").onclick = async () => { $("#launch").disabled = true; await API().launch(); };
+
+    // already installed: Repair / Uninstall
+    const work = async (title, call, ok) => {
+      go(5); $("#workTitle").textContent = title;
+      $("#working").hidden = false; $("#workDone").hidden = true; $("#workFailed").hidden = true;
+      let r;
+      try { r = await call(); } catch (e) { r = {ok: false, error: "Something went wrong."}; }
+      $("#working").hidden = true;
+      if (r && r.ok) { $("#workDone").hidden = false; ok(r); }
+      else { $("#workFailed").hidden = false; $("#workFailTitle").textContent = title.replace("…", " failed");
+             $("#workFailMsg").textContent = (r && r.error) || ""; }
+    };
+    const btns = list => { $("#workBtns").innerHTML = ""; list.forEach(([text, cls, fn]) => {
+      const b = document.createElement("button"); b.className = "btn " + cls; b.textContent = text; b.onclick = fn; $("#workBtns").append(b); }); };
+    const showList = items => { $("#workList").innerHTML = ""; items.forEach(t => { const li = document.createElement("li"); li.textContent = t; $("#workList").append(li); }); };
+    $("#doRepair").onclick = () => work("Repairing Pro Tool…", () => API().repair(), r => {
+      $("#workDoneTitle").textContent = "Repaired"; showList(r.done || []);
+      btns([["Close", "", () => API().close()], ["Launch Pro Tool", "primary", () => API().launch()]]); });
+    $("#askUninstall").onclick = () => { $("#uninstallBox").hidden = false; $("#doUninstall").focus(); };
+    $("#cancelUninstall").onclick = () => { $("#uninstallBox").hidden = true; $("#optData").checked = false; };
+    $("#doUninstall").onclick = () => work("Uninstalling Pro Tool…", () => API().uninstall({data: $("#optData").checked}), r => {
+      $("#workDoneTitle").textContent = "Pro Tool was removed";
+      showList(["Removed the app and its shortcuts",
+                r.kept ? "Kept your accounts, settings and results - install again to get them back" : "Deleted your saved data"]);
+      btns([["Close", "primary", () => API().close()]]); });
+    $("#installElsewhere").onclick = () => go(0);
+    $("#workBack").onclick = () => go(4);
+    if (info.installed) { $("#foundPath").textContent = info.installed; go(4); }
 
     $("#doInstall").onclick = async () => {
       go(3); $("#installing").hidden = false; $("#done").hidden = true; $("#failed").hidden = true;

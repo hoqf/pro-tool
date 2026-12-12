@@ -43,6 +43,72 @@ def default_dir():
     return os.path.join(root, "Pro Tool")
 
 
+def desktop_dir():
+    buf = ctypes.create_unicode_buffer(260)   # the real desktop, which OneDrive may have moved
+    ctypes.windll.shell32.SHGetFolderPathW(None, 0x10, None, 0, buf)   # 0x10 = CSIDL_DESKTOPDIRECTORY
+    return buf.value or os.path.join(os.path.expanduser("~"), "Desktop")
+
+
+def start_menu_dir():
+    return os.path.join(os.environ.get("APPDATA", ""), "Microsoft", "Windows", "Start Menu", "Programs")
+
+
+def our_shortcuts():
+    """Every shortcut Setup makes (or made under the old name)."""
+    return [os.path.join(d, n) for d in (desktop_dir(), start_menu_dir()) for n in ("Pro Tool.lnk", "Pro Tool v2.lnk")]
+
+
+def run_ps(script, **env):
+    try:
+        return subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+                              env=dict(os.environ, **env), creationflags=CREATE_NO_WINDOW, timeout=25,
+                              capture_output=True, text=True).stdout.strip()
+    except Exception:
+        return ""
+
+
+def shortcut_target(link):
+    return run_ps("(New-Object -ComObject WScript.Shell).CreateShortcut($env:PT_LNK).TargetPath", PT_LNK=link)
+
+
+def is_install(folder):
+    return bool(folder) and any(os.path.exists(os.path.join(folder, n)) for n in (APP_NAME, OLD_NAME, "dist"))
+
+
+def find_install():
+    """The folder Pro Tool is installed in: the default one, or wherever its shortcuts point. "" if none."""
+    if is_install(default_dir()):
+        return default_dir()
+    for link in our_shortcuts():
+        if os.path.isfile(link):
+            folder = os.path.dirname(shortcut_target(link))
+            if is_install(folder):
+                return folder
+    return ""
+
+
+def close_running(folder):
+    """Stop a Pro Tool that runs from this folder, so its exe can be replaced or deleted."""
+    run_ps("Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($env:PT_DIR + '\\', "
+           "[StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force", PT_DIR=os.path.normpath(folder))
+    time.sleep(0.8)                               # let Windows release the file
+
+
+def leftovers(folder):
+    """Files a failed update or the old app name can leave behind."""
+    exe = os.path.join(folder, APP_NAME)
+    return [exe + ".part", exe + ".new", exe + ".old", os.path.join(folder, OLD_NAME),
+            os.path.join(folder, OLD_NAME + ".new"), os.path.join(folder, OLD_NAME + ".old")]
+
+
+def remove(path):
+    try:
+        os.remove(path)
+        return True
+    except OSError:
+        return False
+
+
 def make_shortcut(link, target, workdir):
     ps = ("$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:PT_LNK);"
           "$s.TargetPath=$env:PT_TGT;$s.WorkingDirectory=$env:PT_WD;$s.IconLocation=$env:PT_TGT;"
@@ -60,9 +126,11 @@ def make_shortcut(link, target, workdir):
 class Api:
     def __init__(self):
         self.installed = ""      # full path of the installed app once done
+        self.found = ""          # folder of an existing install (for Repair / Uninstall)
 
     def info(self):
-        return {"version": app_version(), "defaultDir": default_dir()}
+        self.found = find_install()
+        return {"version": app_version(), "defaultDir": default_dir(), "installed": self.found}
 
     def browse(self):
         start = os.path.dirname(WINDOW_PATH["dir"]) if WINDOW_PATH["dir"] else default_dir()
@@ -99,10 +167,7 @@ class Api:
         except OSError as e:
             return {"ok": False, "error": f"Couldn't write to that folder ({e.strerror or e})."}
         self.installed = dest
-        buf = ctypes.create_unicode_buffer(260)   # the real desktop, which OneDrive may have moved
-        ctypes.windll.shell32.SHGetFolderPathW(None, 0x10, None, 0, buf)   # 0x10 = CSIDL_DESKTOPDIRECTORY
-        desktop = buf.value or os.path.join(os.path.expanduser("~"), "Desktop")
-        progs = os.path.join(os.environ.get("APPDATA", ""), "Microsoft", "Windows", "Start Menu", "Programs")
+        desktop, progs = desktop_dir(), start_menu_dir()
         old = os.path.join(folder, OLD_NAME)
         if os.path.isfile(old):                   # an older install here: drop it and its shortcuts (same settings folder)
             for f in (old, os.path.join(desktop, "Pro Tool v2.lnk"), os.path.join(progs, "Pro Tool v2.lnk")):
@@ -115,6 +180,55 @@ class Api:
         if opts.get("startmenu") and os.path.isdir(progs):
             make_shortcut(os.path.join(progs, "Pro Tool.lnk"), dest, folder)
         return {"ok": True, "path": dest}
+
+    def repair(self):
+        """Put a fresh copy of the app and its shortcuts back. Never touches the data folder."""
+        folder = self.found
+        if not folder:
+            return {"ok": False, "error": "Couldn't find Pro Tool on this PC. Use Install instead."}
+        close_running(folder)
+        done = []
+        r = self.install({"folder": folder})           # fresh exe from inside Setup (also drops the old v2 exe)
+        if not r["ok"]:
+            return r
+        done.append("Replaced the app with a fresh copy")
+        gone = sum(remove(p) for p in leftovers(folder))
+        if gone:
+            done.append(f"Removed {gone} leftover file{'s' * (gone > 1)} from an old or unfinished update")
+        made = 0
+        for link in (os.path.join(desktop_dir(), "Pro Tool.lnk"), os.path.join(start_menu_dir(), "Pro Tool.lnk")):
+            made += os.path.isdir(os.path.dirname(link)) and make_shortcut(link, r["path"], folder)
+        if made:
+            done.append(f"Made {made} shortcut{'s' * (made > 1)} (desktop and Start menu)")
+        data = os.path.join(folder, "dist")
+        if os.path.isdir(data) and os.access(data, os.R_OK | os.W_OK):
+            done.append("Your settings, accounts and results are fine - left untouched")
+        elif os.path.isdir(data):
+            done.append("Your data folder can't be written to - check its permissions")
+        else:
+            done.append("No saved data found - Pro Tool will start fresh")
+        return {"ok": True, "path": r["path"], "done": done}
+
+    def uninstall(self, opts):
+        """Remove the app and its shortcuts; the data folder too only if asked."""
+        folder = self.found
+        if not folder:
+            return {"ok": False, "error": "Couldn't find Pro Tool on this PC."}
+        close_running(folder)
+        exe = os.path.join(folder, APP_NAME)
+        if os.path.exists(exe) and not remove(exe):
+            return {"ok": False, "error": "Pro Tool is still open or in use. Close it and try again."}
+        for p in leftovers(folder) + our_shortcuts():
+            remove(p)
+        data = os.path.join(folder, "dist")
+        if (opts or {}).get("data") and os.path.isdir(data):
+            shutil.rmtree(data, ignore_errors=True)
+        try:
+            os.rmdir(folder)                          # only if nothing is left in it
+        except OSError:
+            pass
+        kept = os.path.isdir(data)
+        return {"ok": True, "kept": kept, "path": folder}
 
     def open_folder(self):
         if self.installed:
