@@ -51,6 +51,7 @@ nav::-webkit-scrollbar{display:none}
 nav button{border:0;background:none;padding:7px 11px;border-radius:9px;cursor:pointer;font-size:14px;color:var(--muted);
   white-space:nowrap;letter-spacing:.02em;transition:color .15s,background .15s}
 nav button svg{display:none}
+nav button svg.ni{display:block;width:16px;height:16px;flex:none;opacity:.85}
 nav button:hover{color:var(--text)}
 nav button.on{color:var(--text);background:rgba(255,255,255,.06)}
 :root[data-mode="light"] nav button.on{background:var(--chip)}
@@ -664,7 +665,7 @@ textarea{min-height:64px}
       <svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff"/></linearGradient><radialGradient id="lgl" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".09"/><stop offset="1" stop-color="#fff" stop-opacity=".09"/></radialGradient></defs>
         <circle cx="13.5" cy="13.5" r="8" fill="url(#lgl)" stroke="url(#lg)" stroke-width="2.2"/><path d="M19.6 19.6 26.2 26.2" stroke="url(#lg)" stroke-width="2.6" stroke-linecap="round"/>
         </svg>
-      <span>Pro Tool</span><b class="v2">v2</b>
+      <span>Pro Tool</span>
     </a>
     <nav id="nav"></nav>
     <div class="side-tools" style="display:flex;gap:6px;margin-top:10px">
@@ -1027,7 +1028,7 @@ textarea{min-height:64px}
       <div class="grid" style="margin-top:16px">
         <div class="panel glass" id="updPanel">
           <h2>Updates</h2>
-          <p class="note" style="margin-top:0">You have Pro Tool <b id="updVer">v-</b>. It checks for updates each time it opens.</p>
+          <p class="note" style="margin-top:0">You have Pro Tool<b id="updVer"></b>. It checks for updates each time it opens.</p>
           <div class="btns" style="margin-top:10px"><button class="btn sm" id="updCheck">Check for updates</button>
             <button class="btn sm primary" id="updNowInline" hidden>Update now</button><button class="btn sm" id="updLaterInline" hidden>Later</button></div>
           <p class="msg" id="updMsg"></p>
@@ -1064,6 +1065,15 @@ textarea{min-height:64px}
 <script>
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const TABS = [["home","Scan"],["search","Search"],["account","Accounts"],["webhook","Webhook"],["results","Results"],["activity","Activity"],["errors","Errors"]];
+const NAV_ICONS = {   // line icons for the side menu (24x24, drawn with the text colour)
+  home: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  account: '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3"/>',
+  webhook: '<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
+  results: '<path d="M10 6h11M10 12h11M10 18h11M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/>',
+  activity: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  errors: '<path d="M12 3 2 20h20zM12 10v4M12 17v.5"/>',
+};
 let CFG = null, S = {}, seq = 0, logLines = [], running = false;
 let FAVS = new Set();                 // starred names (lower-case), pinned at the top of Results
 let winFilter = "";                   // Scan-page search box text
@@ -1136,7 +1146,7 @@ function setMsg(el, text, kind){ el.textContent = text||""; el.className = "msg 
 // ---------- navigation
 function buildNav(){
   const nav = $("#nav");
-  nav.innerHTML = TABS.map(t => `<button data-tab="${t[0]}">${t[1]}${t[0] === "errors" ? '<span class="nav-badge" id="navErrCnt" hidden></span>' : t[0] === "account" ? '<span class="nav-badge warn" id="navTokCnt" title="Tokens not working" hidden></span>' : ""}<i class="dia"></i></button>`).join("");
+  nav.innerHTML = TABS.map(t => `<button data-tab="${t[0]}"><svg class="ni" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_ICONS[t[0]]}</svg>${t[1]}${t[0] === "errors" ? '<span class="nav-badge" id="navErrCnt" hidden></span>' : t[0] === "account" ? '<span class="nav-badge warn" id="navTokCnt" title="Tokens not working" hidden></span>' : ""}<i class="dia"></i></button>`).join("");
   nav.onclick = e => { const b = e.target.closest("button[data-tab]"); if (b) show(b.dataset.tab); };
 }
 // Scan / Results / Activity / Errors: the list windows take exactly the space left, so the page doesn't scroll
@@ -2267,15 +2277,15 @@ function fx(){
     if (manual) setMsg(msg, "Checking…", "info");
     let r; try { r = await api("/api/update/check", {}); } catch (e) { r = {ok: false, error: "Couldn't reach Pro Tool."}; }
     if (!r.ok) { if (manual) setMsg(msg, r.error || "Couldn't check for updates.", "err"); return "failed"; }
-    if (!r.available) { if (manual) setMsg(msg, `You're up to date (v${r.current}).`, "ok"); return "none"; }
+    if (!r.available) { if (manual) setMsg(msg, `You're up to date${r.current ? ` (v${r.current})` : ""}.`, "ok"); return "none"; }
     if (manual) {                                 // Settings: the button turns into Update now / Later right here
-      setMsg(msg, `Version ${r.version} is available (you have v${r.current}). Pro Tool closes and reopens by itself; your settings, accounts and results are kept.`, "ok");
+      setMsg(msg, `${r.version ? "Version " + r.version : "A new update"} is available${r.current ? ` (you have v${r.current})` : ""}. Pro Tool closes and reopens by itself; your settings, accounts and results are kept.`, "ok");
       $("#updNotesInline").textContent = r.notes ? "What's new:\n" + r.notes : ""; $("#updNotesInline").hidden = !r.notes;
       inlineButtons(true);
       return "shown";
     }
-    $("#updTitle").textContent = `Update available: v${r.version}`;
-    $("#updTxt").textContent = `You have v${r.current}. Updating takes a few seconds - Pro Tool closes and opens again by itself. Your settings, accounts and results are kept.`;
+    $("#updTitle").textContent = `Update available${r.version ? ": v" + r.version : ""}`;
+    $("#updTxt").textContent = `${r.current ? `You have v${r.current}. ` : ""}Updating takes a few seconds - Pro Tool closes and opens again by itself. Your settings, accounts and results are kept.`;
     $("#updNotes").textContent = r.notes ? "What's new:\n" + r.notes : ""; $("#updNotes").hidden = !r.notes;
     setMsg($("#updAskMsg"), "", ""); $("#updNow").disabled = false; $("#updNow").textContent = "Update now"; $("#updLater").disabled = false;
     if (!updAsk.open) updAsk.showModal();
@@ -2290,7 +2300,7 @@ function fx(){
     btns.forEach(b => b.disabled = true); label.textContent = "Updating…";
     setMsg(msg, "Downloading and checking the update…", "info");
     let r; try { r = await api("/api/update/install", {}); } catch (e) { r = {ok: false, error: "Lost contact with Pro Tool."}; }
-    if (r.ok) { setMsg(msg, `Installed v${r.version}. Pro Tool is restarting…`, "ok"); return; }
+    if (r.ok) { setMsg(msg, `Installed${r.version ? " v" + r.version : " the update"}. Pro Tool is restarting…`, "ok"); return; }
     setMsg(msg, r.error || "The update couldn't be installed.", "err");
     btns.forEach(b => b.disabled = false); label.textContent = "Try again";
   }
@@ -2301,7 +2311,7 @@ function fx(){
   $("#updNow").onclick = () => installNow([$("#updNow"), $("#updLater")], $("#updAskMsg"), $("#updNow"));
   (function whenReady(){                      // show the version, then check right after the start-up fade
     if (!CFG) return setTimeout(whenReady, 300);
-    $("#updVer").textContent = "v" + CFG.version;
+    $("#updVer").textContent = CFG.version ? " v" + CFG.version : "";
     if (!CFG.can_update) return;
     let tries = 0;
     const startCheck = async () => {           // no internet yet (e.g. just woke up): try again in a minute, 3 times

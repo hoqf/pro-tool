@@ -44,7 +44,8 @@ ROOT = os.path.dirname(HERE) if not getattr(sys, "frozen", False) and os.path.ba
 # ------------------------------------------------------------------ updates
 # release.py sets these. Updates are signed: the app only installs an update whose signature matches
 # UPDATE_PUBKEY, so nobody but the holder of the private signing key can push one.
-APP_VERSION = "2"
+APP_VERSION = "2"          # the version name people see
+APP_BUILD = "2"            # hidden update number: release.py adds 1 each time; only this decides "update available"
 UPDATE_REPO = "hoqf/pro-tool"
 UPDATE_PUBKEY = "UIyHAE1nXAPFRJCc8ZkIEe3WjiwJoxXZoIqKpOpk8Ww="
 UPDATE_ASSET = "ProTool.exe"
@@ -626,9 +627,15 @@ def check_for_update():
         if k not in m:
             raise ValueError(f"update info is missing '{k}'")
     verify_manifest(m)
-    newer = version_tuple(m["version"]) > version_tuple(APP_VERSION)
+    newer = version_tuple(m["version"]) > version_tuple(APP_BUILD)      # m["version"] is the signed build number
     UPDATE.update(checked=time.time(), info=m if newer else None)
-    return {"available": newer, "version": m["version"], "notes": str(m.get("notes", ""))[:2000]}
+    return {"available": newer, "version": shown_name(m), "notes": str(m.get("notes", ""))[:2000]}
+
+
+def shown_name(m):
+    """The version name to show for an update ("" = none; older update files only have the number)."""
+    name = str(m.get("name", m["version"]))
+    return name if re.fullmatch(r"[0-9A-Za-z.\-]{0,20}", name) else ""
 
 
 def install_update():
@@ -673,7 +680,7 @@ def install_update():
                          creationflags=0x00000008 | 0x00000200)   # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
         os._exit(0)
     threading.Thread(target=restart, daemon=True).start()
-    return {"ok": True, "version": m["version"]}
+    return {"ok": True, "version": shown_name(m)}
 
 
 def cleanup_old_exe():
@@ -732,7 +739,7 @@ def scoreboard_embed(st):
         fields.append({"name": "\u26a0\ufe0f Token not working", "inline": False,
                        "value": "\n".join(f"{a['label']} (\u2026{a['tail']}): {a['why']}" for a in alerts[-3:])[:1024]})
     return {"title": "Pro Tool - live scoreboard", "description": "\n".join(lines), "color": colour, "fields": fields,
-            "footer": {"text": f"Pro Tool v{APP_VERSION} \u00b7 updates every few seconds"},
+            "footer": {"text": f"Pro Tool{' v' + APP_VERSION if APP_VERSION else ''} \u00b7 updates every few seconds"},
             "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()}
 
 
